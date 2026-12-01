@@ -29,11 +29,11 @@
 
 ## What I'm still working at
 
--> QA / workflow tests
--> performance and database query tests
--> security and privacy tests
--> active deployment tests
--> formal references for character limits and keywords naming
+- QA / workflow tests
+- performance and database query tests
+- security and privacy tests
+- active deployment tests
+- formal references for character limits and keywords naming
 
 [logs.md](logs.md) records a logs of frontend builds with 253 automated tests passing on 22 October 2026. It also records browser checks for selected features.
 
