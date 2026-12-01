@@ -251,7 +251,7 @@ public class MainLayout extends AppLayout {
 
             navigation.addItem(
                     new SideNavItem(
-                            "Fleet Availability",
+                            "Fleet Management",
                             "fleet",
                             VaadinIcon.BUS.create()
                     )

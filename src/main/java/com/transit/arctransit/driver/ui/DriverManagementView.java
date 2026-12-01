@@ -64,37 +64,31 @@ import org.slf4j.LoggerFactory;
 import java.time.LocalDate;
 import java.util.List;
 
-/**
- * Driver Management dashboard.
- *
- * <p>System administrators and operations staff can manage
- * normal driver operations. Archiving remains restricted by
- * the application service.</p>
- */
+// driver management dashboard
 @Route(
         value = "drivers",
         layout = MainLayout.class
 )
+
 @PageTitle("Driver Management")
+
 @RolesAllowed({
         "SYSTEM_ADMIN",
         "OPERATIONS_STAFF"
 })
+
 public class DriverManagementView extends VerticalLayout {
 
-    // constants
+    private static final Logger log = LoggerFactory.getLogger(DriverManagementView.class);
 
-    private static final Logger log =
-            LoggerFactory.getLogger(
-                    DriverManagementView.class
-            );
-
+    // set license types
     private static final List<String> LICENSE_TYPES =
             List.of(
                     "PROFESSIONAL",
                     "NON_PROFESSIONAL"
             );
 
+    // employment status types
     private static final List<String> EMPLOYMENT_STATUSES =
             List.of(
                     "ACTIVE",
@@ -104,848 +98,605 @@ public class DriverManagementView extends VerticalLayout {
             );
 
     // dependencies
-
     private final DriverManagementService driverService;
-
-    private final Grid<DriverSummaryView> grid =
-            DataGrids.create();
-
-
+    private final Grid<DriverSummaryView> grid = DataGrids.create();
     private final Dialog detailsDialog = Dialogs.details("Driver Details");
-
-    
     private String currentSearchFilter = "";
 
     // constructor
-
-    public DriverManagementView(
-            DriverManagementService driverService) {
-
+    public DriverManagementView(DriverManagementService driverService) {
         this.driverService = driverService;
 
-        configureView();
-        configureGrid();
+    configureView();
+    configureGrid();
 
-        HorizontalLayout header =
-                createHeader();
+    HorizontalLayout header = createHeader();
+    VerticalLayout gridContainer = new VerticalLayout(header, grid);
+        		   gridContainer.setSizeFull();
+                   gridContainer.setPadding(false);
+                   gridContainer.setSpacing(false);
 
-        VerticalLayout gridContainer =
-                new VerticalLayout(
-                        header,
-                        grid
-                );
-
-        gridContainer.setSizeFull();
-        gridContainer.setPadding(false);
-        gridContainer.setSpacing(false);
-
-        add(gridContainer);
-        expand(gridContainer);
+    add(gridContainer);
+    expand(gridContainer);
     }
 
     // view
-
     private void configureView() {
-
-        setSizeFull();
-        setPadding(false);
-        setSpacing(false);
+    setSizeFull();
+    setPadding(false);
+    setSpacing(false);
     }
 
     // header
-
     private HorizontalLayout createHeader() {
+    		HorizontalLayout header = new HorizontalLayout();
+    						 header.setWidthFull();
+    						 header.setPadding(true);
+    						 header.setJustifyContentMode(FlexComponent.JustifyContentMode.BETWEEN);
+    						 header.setDefaultVerticalComponentAlignment(FlexComponent.Alignment.CENTER);
+    	
+    // page title
+    H2 title = new H2("Driver Management");
+       title.getStyle().set("margin", "0");
 
-        HorizontalLayout header =
-                new HorizontalLayout();
+    TextField searchField = FormInputs.text(new TextField(), 200);
+    		  searchField.setWidth("300px");
+    		  searchField.setPlaceholder("Search name or license...");
+    		  searchField.setPrefixComponent(VaadinIcon.SEARCH.create());
+		      searchField.setClearButtonVisible(true);
+		      searchField.setValueChangeMode(ValueChangeMode.LAZY);
+		      searchField.addValueChangeListener(
+		    		  event -> {
+		    			  currentSearchFilter = normalizeSearchFilter(event.getValue());
+		    			  refreshGrid();
+		    		  }
+		      );
 
-        header.setWidthFull();
-        header.setPadding(true);
+    Button addButton = new Button("Register Driver", event -> openCreateDialog());
+    	   addButton.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
 
-        header.setJustifyContentMode(
-                FlexComponent.JustifyContentMode.BETWEEN
-        );
+    HorizontalLayout actions = new HorizontalLayout(
+    											searchField,
+    											addButton,
+    											new RefreshButton(this::refreshGrid)
+    );
 
-        header.setDefaultVerticalComponentAlignment(
-                FlexComponent.Alignment.CENTER
-        );
-
-        H2 title =
-                new H2("Driver Management");
-
-        title.getStyle().set("margin", "0");
-
-        TextField searchField =
-                FormInputs.text(new TextField(), 200);
-
-        searchField.setPlaceholder(
-                "Search name or license..."
-        );
-
-        searchField.setPrefixComponent(
-                VaadinIcon.SEARCH.create()
-        );
-
-        searchField.setClearButtonVisible(true);
-
-        searchField.setValueChangeMode(
-                ValueChangeMode.LAZY
-        );
-
-        searchField.addValueChangeListener(event -> {
-
-            currentSearchFilter =
-                    normalizeSearchFilter(
-                            event.getValue()
-                    );
-
-            refreshGrid();
-        });
-
-        Button addButton =
-                new Button(
-                        "Register Driver",
-                        event -> openCreateDialog()
-                );
-
-        addButton.addThemeVariants(
-                ButtonVariant.LUMO_PRIMARY
-        );
-
-        HorizontalLayout actions =
-                new HorizontalLayout(
-                        searchField,
-                        addButton,
-                        new RefreshButton(this::refreshGrid)
-                );
-
-        header.add(
-                title,
-                actions
-        );
-
-        return header;
+    header.add(title, actions);
+    return header;
     }
 
-    // grid
-
+    // --- grid layout ---
     private void configureGrid() {
-
         grid.setSizeFull();
-
-        grid.addColumn(
-                DriverSummaryView::employeeNumber
-        )
-        .setHeader("Employee #")
-        .setSortProperty("employeeNumber")
-        .setSortable(true);
-
-        grid.addColumn(
-                DriverSummaryView::fullName
-        )
-        .setHeader("Name")
-        .setSortProperty("firstName", "lastName")
-        .setSortable(true);
-
-        grid.addColumn(
-                DriverSummaryView::licenseNumber
-        )
-        .setHeader("License #")
-        .setSortProperty("licenseNumber")
-        .setSortable(true);
-
-        grid.addComponentColumn(
-                this::createLicenseExpiryComponent
-        )
-        .setHeader("License Expiry")
-        .setSortProperty("licenseExpiryDate")
-        .setSortable(true);
-
-        grid.addColumn(
-                DriverSummaryView::employmentStatus
-        )
-        .setHeader("Employment Status")
-        .setSortProperty("employmentStatus")
-        .setSortable(true);
-
-        grid.addColumn(DriverSummaryView::availability).setHeader("Reported Availability");
+        // employee number
+        grid.addColumn(DriverSummaryView::employeeNumber)
+											    .setHeader("Employee No.")
+											    .setSortProperty("employeeNumber")
+											    .setSortable(true);
+        // full name
+        grid.addColumn(DriverSummaryView::fullName)
+										        .setHeader("Name")
+										        .setSortProperty("firstName", "lastName")
+										        .setSortable(true);
+        // license number
+        grid.addColumn(DriverSummaryView::licenseNumber)
+										        .setHeader("License No.")
+										        .setSortProperty("licenseNumber")
+										        .setSortable(true);
+        // license expiry date
+        grid.addComponentColumn(this::createLicenseExpiryComponent)
+										        .setHeader("Date of Expiry")
+										        .setSortProperty("licenseExpiryDate")
+										        .setSortable(true);
+        // employment status
+        grid.addColumn(DriverSummaryView::employmentStatus)
+										        .setHeader("Employment Status")
+										        .setSortProperty("employmentStatus")
+										        .setSortable(true);
+        // availability
+        grid.addColumn(DriverSummaryView::availability)
+        										.setHeader("Availability");
+        
+        // filter the grid using TextField searchField
         grid.setItemsPageable(pageable -> driverService.searchDrivers(
-                new DriverQuery(currentSearchFilter, null), pageable).getContent());
+                												new DriverQuery(currentSearchFilter, null),
+                												pageable
+                						).getContent()
+        );
+        
+        // actions column for - edit / status / archive
+        grid.addComponentColumn(this::createActionButtons).setHeader("Actions").setWidth("410px").setFlexGrow(0);
 
-        grid.addComponentColumn(
-                this::createActionButtons
-        )
-        .setHeader("Actions").setWidth("410px").setFlexGrow(0);
-
+        // when you double click the record showDetails
         grid.addItemDoubleClickListener(event -> showDetails(event.getItem()));
     }
 
-    // license expiry display
-
+    // --- display license expiry ---
     private HorizontalLayout createLicenseExpiryComponent(
             DriverSummaryView driver) {
 
-        Span expiry =
-                new Span(
-                        driver.licenseExpiryDate()
-                );
+    Span expiry = new Span(driver.licenseExpiryDate());
 
-        HorizontalLayout layout =
-                new HorizontalLayout(expiry);
+    HorizontalLayout layout = new HorizontalLayout(expiry);
 
-        if (driver.licenseExpired()) {
-
-            Span badge =
-                    new Span("EXPIRED");
-
-            badge.getElement()
-                    .getThemeList()
-                    .add("badge error");
-
+    if (driver.licenseExpired()) {
+            Span badge = new Span("EXPIRED");
+	             badge.getElement()
+	                  .getThemeList()
+	                  .add("badge error");
             layout.add(badge);
         }
-
         return layout;
     }
 
-    // grid actions
+    // --- Action buttons ---
+    private HorizontalLayout createActionButtons(DriverSummaryView driver) {
 
-    private HorizontalLayout createActionButtons(
-            DriverSummaryView driver) {
-
-        Button editButton =
-                new Button(
-                        "Edit",
-                        event ->
-                                openEditDialog(
-                                        driver.id()
-                                )
-                );
-
-        Button statusButton =
-                new Button(
-                        "Status",
-                        event ->
-                                openStatusDialog(
-                                        driver.id(),
-                                        driver.employmentStatus()
-                                )
-                );
-
-        Button archiveButton =
-                new Button(
-                        "Archive",
-                        event ->
-                                openArchiveDialog(
-                                        driver
-                                )
-                );
-
-        archiveButton.addThemeVariants(
-                ButtonVariant.LUMO_ERROR
+    	// edit
+        Button editButton = new Button(
+			                        "Edit",
+				                        event -> openEditDialog(driver.id())
         );
 
-        HorizontalLayout actions = new HorizontalLayout(
+        // status
+        Button statusButton = new Button(
+                        			"Status",
+                        				event -> openStatusDialog(
+						                                        driver.id(),
+						                                        driver.employmentStatus()
+                        				)
+        );
+
+        // archive
+        Button archiveButton = new Button(
+                        			"Archive",
+                        				event -> openArchiveDialog(driver)
+        );
+        	   archiveButton.addThemeVariants(ButtonVariant.LUMO_ERROR);
+
+    HorizontalLayout actions = new HorizontalLayout(
                 editButton,
                 statusButton,
-                new Button("Availability", event -> openAvailabilityDialog(driver.id(), driver.availability())),
-                archiveButton
-        );
-        actions.setSpacing(false);
-        actions.getStyle().set("gap", "4px").set("flex-wrap", "wrap");
-        actions.getChildren().filter(Button.class::isInstance).map(Button.class::cast)
-                .forEach(button -> button.addThemeVariants(ButtonVariant.LUMO_SMALL));
-        archiveButton.setTooltipText("Archive Driver");
-        return actions;
+                archiveButton,
+                new Button(
+                		"Availability",
+                					event -> openAvailabilityDialog(
+                												driver.id(),
+                												driver.availability()))
+                
+    );
+			         actions.setSpacing(false);
+			         actions.getStyle()
+			         				.set("gap", "4px")
+			         				.set("flex-wrap", "wrap");
+			         actions.getChildren()
+			         				.filter(Button.class::isInstance)
+			         				.map(Button.class::cast)
+			         				.forEach(button 
+			         							-> button.addThemeVariants(ButtonVariant.LUMO_SMALL)
+			         				);
+    
+			    archiveButton.setTooltipText("Archive Driver");
+        
+    return actions;
     }
 
-    // details
+    // --- create driver ---
+    private void openCreateDialog() {
+    Dialog dialog = Dialogs.create();
+    	   dialog.setHeaderTitle("Register New Driver");
+    	   
+	    // employee number
+	    TextField employeeNumber = FormInputs.text(new TextField("Employee Number"), 30);
+	        	  employeeNumber.setRequiredIndicatorVisible(true);
 
-    private void showDetails(
-            DriverSummaryView driver) {
+	    // first name
+        TextField firstName = FormInputs.text(new TextField("First Name"), 50);
+        		  firstName.setRequiredIndicatorVisible(true);
+
+        // last name
+        TextField lastName = FormInputs.text(new TextField("Last Name"), 50);
+        		  lastName.setRequiredIndicatorVisible(true);
+
+        // license number
+        TextField licenseNumber = FormInputs.text(new TextField("License Number"), 50);
+        		  licenseNumber.setRequiredIndicatorVisible(true);
+        
+        // license type 
+        ComboBox<String> licenseType = FormInputs.choice(new ComboBox<>("License Type"));
+        				 licenseType.setRequiredIndicatorVisible(true);
+        				 licenseType.setItems(LICENSE_TYPES); // load record list of license_types
+        				 licenseType.setValue("PROFESSIONAL"); // set val default PROFESSIONAL
+
+        // license expiry date
+        DatePicker expiryDate = new DatePicker("License Expiry Date");
+        expiryDate.setRequiredIndicatorVisible(true);
+
+        // contact number
+        TextField contactNumber = FormInputs.mobileNumber(new TextField("Contact Number"));
+
+        FormLayout form = new FormLayout(
+			                        employeeNumber,
+			                        firstName,
+			                        lastName,
+			                        licenseNumber,
+			                        licenseType,
+			                        expiryDate,
+			                        contactNumber
+        );
+        
+
+        // save button
+        Button saveButton = new Button("Save", event -> {
+        
+        if (!FormInputs.validate(dialog)) {
+        	return;
+        }
+        
+        // success
+        try {
+
+        driverService.registerDriver(
+        							new CreateDriverCommand(
+			                                                employeeNumber.getValue(),
+			                                                firstName.getValue(),
+			                                                lastName.getValue(),
+			                                                licenseNumber.getValue(),
+			                                                licenseType.getValue(),
+			                                                expiryDate.getValue(),
+			                                                contactNumber.getValue()
+        ));
+        dialog.close();
+        refreshGrid();
+        	showSuccess("Driver registered successfully.");
+
+        // error
+        } catch (RuntimeException exception) {
+        	showError("Register driver", exception);
+        }});
+        saveButton.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+
+        // cancel button
+        Button cancelButton = new Button("Cancel", event -> dialog.close());
+
+        dialog.getFooter().add(
+			                cancelButton,
+			                saveButton
+        );
+        dialog.add(form);
+        dialog.open();
+    }
+
+    // --- edit driver ---
+    private void openEditDialog(Long driverId) {
+    final DriverView driver;
+
+    // load the driver
+    try {
+    		driver = driverService.getDriver(driverId);
+
+    } catch (RuntimeException exception) {
+
+            showError("Load driver", exception);
+
+    return;
+    }
+
+    Dialog dialog = Dialogs.create();
+    	   dialog.setHeaderTitle("Edit Driver: "
+				                        + driver.firstName()
+				                        + " "
+				                        + driver.lastName()
+    	   );
+
+    	// unit number
+        TextField employeeNumber = FormInputs.text(new TextField("Employee Number"), 30);
+        		  employeeNumber.setRequiredIndicatorVisible(true);
+        		  employeeNumber.setValue(driver.employeeNumber());
+
+        // first name
+        TextField firstName = FormInputs.text(new TextField("First Name"), 50);
+        		  firstName.setRequiredIndicatorVisible(true);
+        		  firstName.setValue(driver.firstName());
+
+        // last name
+        TextField lastName = FormInputs.text(new TextField("Last Name"), 50);
+		          lastName.setRequiredIndicatorVisible(true);
+		          lastName.setValue(driver.lastName());
+
+        // license number
+		TextField licenseNumber = FormInputs.text(new TextField("License Number"), 50);
+		          licenseNumber.setRequiredIndicatorVisible(true);
+		          licenseNumber.setValue(driver.licenseNumber());
+
+		// license type
+        ComboBox<String> licenseType = FormInputs.choice(new ComboBox<>("License Type"));
+				         licenseType.setRequiredIndicatorVisible(true);
+				         licenseType.setItems(LICENSE_TYPES);
+				         licenseType.setValue(driver.licenseType());
+				         
+	    // license expiry date
+        DatePicker expiryDate =new DatePicker("License Expiry Date");
+		           expiryDate.setRequiredIndicatorVisible(true);
+		           expiryDate.setValue(LocalDate.parse(driver.licenseExpiryDate())
+        );
+
+		// contact number
+        TextField contactNumber = FormInputs.mobileNumber(new TextField("Contact Number"));
+        		  contactNumber.setValue(driver.contactNumber() == null
+											                        ? ""
+											                        : driver.contactNumber()
+        );
+
+    FormLayout form = new FormLayout(
+		                        employeeNumber,
+		                        firstName,
+		                        lastName,
+		                        licenseNumber,
+		                        licenseType,
+		                        expiryDate,
+		                        contactNumber
+    );
+    
+    // save edited driver
+    Button saveButton = new Button("Save",event -> {
+    	if (!FormInputs.validate(dialog)) {
+    		return;
+    	}
+
+    	// save success
+    	try {
+    	driverService.updateDriver(new UpdateDriverCommand(
+    			driverId,
+    			employeeNumber.getValue(),
+    			firstName.getValue(),
+    			lastName.getValue(),
+    			licenseNumber.getValue(),
+    			licenseType.getValue(),
+    			expiryDate.getValue(),
+    			contactNumber.getValue()
+    	));
+    	dialog.close();
+    	refreshGrid();
+    	showSuccess("Driver updated successfully.");
+
+    	// error
+        } catch (RuntimeException exception) {
+        showError("Update driver", exception);
+        }});
+
+        saveButton.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+
+    Button cancelButton = new Button("Cancel", event -> dialog.close());
+
+        dialog.getFooter().add(
+			                cancelButton,
+			                saveButton
+        );
+        dialog.add(form);
+        dialog.open();
+    }
+
+    // set driver availability
+    private void openAvailabilityDialog(Long driverId, String currentAvailability) {
+        Dialog dialog = Dialogs.create();
+        	   dialog.setHeaderTitle("Driver Availability");
+        // availability
+        ComboBox<String> availability = FormInputs.choice(new ComboBox<>("Availability"));
+        				 availability.setRequiredIndicatorVisible(true);
+        				 availability.setItems("AVAILABLE", "UNAVAILABLE", "UNKNOWN");
+        				 availability.setValue(currentAvailability);
+        
+        // reason description 
+        TextArea reason = FormInputs.notes(new TextArea("Reason"));
+        		 reason.setRequiredIndicatorVisible(true);
+        
+        // set availability button
+        Button record = new Button("Set Availability", event -> {
+        if (!FormInputs.validate(dialog)) {
+        	return;
+        }
+
+        try {
+        driverService.changeAvailability(new ChangeDriverAvailabilityCommand(
+                        driverId,
+                        availability.getValue(),
+                        Instant.now(),
+                        reason.getValue()));
+        // success
+        dialog.close();
+        refreshGrid();
+        showSuccess("Availability report recorded.");
+        
+        // error
+        } catch (RuntimeException exception) {
+        showError("Record availability", exception);
+        }});
+        record.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+        
+        dialog.add(new VerticalLayout(availability, reason));
+        
+        dialog.getFooter().add(
+        					new Button("History", // check history
+        									event -> openAvailabilityHistory(driverId)),
+        		
+                			new Button("Close", // close driver availability
+                					   		event -> dialog.close()), record);
+        dialog.open();
+    }
+    
+    // --- check drivers availability history
+    private void openAvailabilityHistory(Long driverId) {
+        Dialog dialog = Dialogs.create();
+        	   dialog.setHeaderTitle("Driver Availability History");
+               dialog.setWidth("1000px");
+        
+        // availability list grid view       
+    Grid<DriverAvailabilityHistoryView> history = DataGrids.create();
+    	history.addColumn(DriverAvailabilityHistoryView::previousAvailability).setHeader("Previous");
+		history.addColumn(DriverAvailabilityHistoryView::availability).setHeader("Availability");
+		history.addColumn(DriverAvailabilityHistoryView::effectiveAt).setHeader("Effective Time");
+		history.addColumn(DriverAvailabilityHistoryView::recordedAt).setHeader("Recorded Time");
+		history.addColumn(DriverAvailabilityHistoryView::recordedBy).setHeader("Recorded By");
+		history.addColumn(DriverAvailabilityHistoryView::sourceType).setHeader("Source");
+		history.addColumn(DriverAvailabilityHistoryView::verificationStatus).setHeader("Verification");
+		history.addColumn(DriverAvailabilityHistoryView::reason).setHeader("Reason");
+		history.setItemsPageable(pageable -> driverService.availabilityHistory(driverId, pageable).getContent());
+		
+	dialog.add(history);
+	
+    dialog.getFooter().add(new Button(
+    								"Close", event -> dialog.close()));
+    dialog.open();
+    }
+
+    // --- edit employment status ---
+    private void openStatusDialog(Long driverId, String currentStatus) {
+    	Dialog dialog = Dialogs.create();
+        	   dialog.setHeaderTitle("Change Employment Status");
+
+        ComboBox<String> statusCombo = FormInputs.choice(new ComboBox<>("New Status"));
+				         statusCombo.setRequiredIndicatorVisible(true);
+				         statusCombo.setItems(EMPLOYMENT_STATUSES);
+				         statusCombo.setValue(currentStatus);
+				         statusCombo.setRequiredIndicatorVisible(true);
+
+    dialog.add(statusCombo);
+
+    // save updated status
+    Button saveButton = new Button("Update Status", event -> {
+    	if (!FormInputs.validate(dialog)) {
+    		return;
+        }
+    	String status = statusCombo.getValue();
+
+    	// handler for empty status value
+        if (status == null || status.isBlank()) {
+        	
+        	showErrorNotification("Select an employment status.");
+        	return;
+        }
+
+        try {
+        driverService.changeEmploymentStatus(driverId, status);
+        
+        // success
+        dialog.close();
+        refreshGrid();
+        showSuccess("Status updated successfully.");
+
+        // error
+        } catch (RuntimeException exception) {
+        showError("Update status", exception);
+        }});
+
+        saveButton.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+
+        // cancel
+        Button cancelButton = new Button("Cancel", event -> dialog.close());
+
+        dialog.getFooter().add(cancelButton, saveButton);
+        dialog.open();
+    }
+    
+    // --- show driver details ---
+    private void showDetails(DriverSummaryView driver) {
 
         detailsDialog.removeAll();
+        // REC ID
         Dialogs.field(detailsDialog, "Record ID", driver.id());
 
-        detailsDialog.add(
-                new Paragraph(
+        // employee number
+        detailsDialog.add(new Paragraph(
                         "Employee No: "
                                 + driver.employeeNumber()
                 )
         );
-
-        detailsDialog.add(
-                new Paragraph(
+        // driver name
+        detailsDialog.add(new Paragraph(
                         "Name: "
                                 + driver.fullName()
                 )
         );
-
-        detailsDialog.add(
-                new Paragraph(
-                        "License: "
+        // driver license number
+        detailsDialog.add(new Paragraph(
+                        "License Number: "
                                 + driver.licenseNumber()
                 )
         );
-
-        detailsDialog.add(
-                new Paragraph(
-                        "Status: "
+        // Employment status
+        detailsDialog.add(new Paragraph(
+                        "Employment Status: "
                                 + driver.employmentStatus()
                 )
         );
-
-        Dialogs.field(detailsDialog, "Reported availability", driver.availability());
+        // driver availability
+        Dialogs.field(detailsDialog, "Current Availability", driver.availability());
         detailsDialog.open();
     }
 
     // side panel
-
-
-
     private void closeDetails() {
         detailsDialog.close();
     }
 
-    // create driver
-
-    private void openCreateDialog() {
-
-        Dialog dialog =
-                Dialogs.create();
-
-        dialog.setHeaderTitle(
-                "Register New Driver"
-        );
-
-        TextField employeeNumber =
-                FormInputs.text(new TextField(
-                        "Employee Number"
-                ), 30);
-        employeeNumber.setRequiredIndicatorVisible(true);
-
-        TextField firstName =
-                FormInputs.text(new TextField("First Name"), 50);
-        firstName.setRequiredIndicatorVisible(true);
-
-        TextField lastName =
-                FormInputs.text(new TextField("Last Name"), 50);
-        lastName.setRequiredIndicatorVisible(true);
-
-        TextField licenseNumber =
-                FormInputs.text(new TextField("License Number"), 50);
-        licenseNumber.setRequiredIndicatorVisible(true);
-
-        ComboBox<String> licenseType =
-                FormInputs.choice(new ComboBox<>("License Type"));
-        licenseType.setRequiredIndicatorVisible(true);
-
-        licenseType.setItems(
-                LICENSE_TYPES
-        );
-
-        licenseType.setValue(
-                "PROFESSIONAL"
-        );
-
-        DatePicker expiryDate =
-                new DatePicker(
-                        "License Expiry Date"
-                );
-        expiryDate.setRequiredIndicatorVisible(true);
-
-        TextField contactNumber =
-                FormInputs.mobileNumber(new TextField(
-                        "Contact Number"
-                ));
-
-        FormLayout form =
-                new FormLayout(
-                        employeeNumber,
-                        firstName,
-                        lastName,
-                        licenseNumber,
-                        licenseType,
-                        expiryDate,
-                        contactNumber
-                );
-
-        dialog.add(form);
-
-        Button saveButton =
-                new Button(
-                        "Save",
-                        event -> {
-                            if (!FormInputs.validate(dialog)) {
-                                return;
-                            }
-
-
-                            try {
-
-                                driverService.registerDriver(
-                                        new CreateDriverCommand(
-                                                employeeNumber.getValue(),
-                                                firstName.getValue(),
-                                                lastName.getValue(),
-                                                licenseNumber.getValue(),
-                                                licenseType.getValue(),
-                                                expiryDate.getValue(),
-                                                contactNumber.getValue()
-                                        )
-                                );
-
-                                dialog.close();
-
-                                refreshGrid();
-
-                                showSuccess(
-                                        "Driver registered successfully."
-                                );
-
-                            } catch (RuntimeException exception) {
-
-                                showError(
-                                        "Register driver",
-                                        exception
-                                );
-                            }
-                        }
-                );
-
-        saveButton.addThemeVariants(
-                ButtonVariant.LUMO_PRIMARY
-        );
-
-        Button cancelButton =
-                new Button(
-                        "Cancel",
-                        event -> dialog.close()
-                );
-
-        dialog.getFooter().add(
-                cancelButton,
-                saveButton
-        );
-
-        dialog.open();
-    }
-
-    // edit driver
-
-    private void openEditDialog(
-            Long driverId) {
-
-        final DriverView driver;
-
-        try {
-
-            driver =
-                    driverService.getDriver(
-                            driverId
-                    );
-
-        } catch (RuntimeException exception) {
-
-            showError(
-                    "Load driver",
-                    exception
-            );
-
-            return;
-        }
-
-        Dialog dialog =
-                Dialogs.create();
-
-        dialog.setHeaderTitle(
-                "Edit Driver — "
-                        + driver.firstName()
-                        + " "
-                        + driver.lastName()
-        );
-
-        TextField employeeNumber =
-                FormInputs.text(new TextField(
-                        "Employee Number"
-                ), 30);
-        employeeNumber.setRequiredIndicatorVisible(true);
-
-        employeeNumber.setValue(
-                driver.employeeNumber()
-        );
-
-        TextField firstName =
-                FormInputs.text(new TextField("First Name"), 50);
-        firstName.setRequiredIndicatorVisible(true);
-
-        firstName.setValue(
-                driver.firstName()
-        );
-
-        TextField lastName =
-                FormInputs.text(new TextField("Last Name"), 50);
-        lastName.setRequiredIndicatorVisible(true);
-
-        lastName.setValue(
-                driver.lastName()
-        );
-
-        TextField licenseNumber =
-                FormInputs.text(new TextField(
-                        "License Number"
-                ), 50);
-        licenseNumber.setRequiredIndicatorVisible(true);
-
-        licenseNumber.setValue(
-                driver.licenseNumber()
-        );
-
-        ComboBox<String> licenseType =
-                FormInputs.choice(new ComboBox<>("License Type"));
-        licenseType.setRequiredIndicatorVisible(true);
-
-        licenseType.setItems(
-                LICENSE_TYPES
-        );
-
-        licenseType.setValue(
-                driver.licenseType()
-        );
-
-        DatePicker expiryDate =
-                new DatePicker(
-                        "License Expiry Date"
-                );
-        expiryDate.setRequiredIndicatorVisible(true);
-
-        expiryDate.setValue(
-                LocalDate.parse(
-                        driver.licenseExpiryDate()
-                )
-        );
-
-        TextField contactNumber =
-                FormInputs.mobileNumber(new TextField(
-                        "Contact Number"
-                ));
-
-        contactNumber.setValue(
-                driver.contactNumber() == null
-                        ? ""
-                        : driver.contactNumber()
-        );
-
-        FormLayout form =
-                new FormLayout(
-                        employeeNumber,
-                        firstName,
-                        lastName,
-                        licenseNumber,
-                        licenseType,
-                        expiryDate,
-                        contactNumber
-                );
-
-        dialog.add(form);
-
-        Button saveButton =
-                new Button(
-                        "Save",
-                        event -> {
-                            if (!FormInputs.validate(dialog)) {
-                                return;
-                            }
-
-
-                            try {
-
-                                driverService.updateDriver(
-                                        new UpdateDriverCommand(
-                                                driverId,
-                                                employeeNumber.getValue(),
-                                                firstName.getValue(),
-                                                lastName.getValue(),
-                                                licenseNumber.getValue(),
-                                                licenseType.getValue(),
-                                                expiryDate.getValue(),
-                                                contactNumber.getValue()
-                                        )
-                                );
-
-                                dialog.close();
-
-                                refreshGrid();
-
-                                showSuccess(
-                                        "Driver updated successfully."
-                                );
-
-                            } catch (RuntimeException exception) {
-
-                                showError(
-                                        "Update driver",
-                                        exception
-                                );
-                            }
-                        }
-                );
-
-        saveButton.addThemeVariants(
-                ButtonVariant.LUMO_PRIMARY
-        );
-
-        Button cancelButton =
-                new Button(
-                        "Cancel",
-                        event -> dialog.close()
-                );
-
-        dialog.getFooter().add(
-                cancelButton,
-                saveButton
-        );
-
-        dialog.open();
-    }
-
-    private void openAvailabilityDialog(Long driverId, String currentAvailability) {
-        Dialog dialog = Dialogs.create();
-        dialog.setHeaderTitle("Driver Availability");
-        ComboBox<String> availability = FormInputs.choice(new ComboBox<>("Reported Availability"));
-        availability.setRequiredIndicatorVisible(true);
-        availability.setItems("AVAILABLE", "UNAVAILABLE", "UNKNOWN");
-        availability.setValue(currentAvailability);
-        TextArea reason = FormInputs.notes(new TextArea("Reason"));
-        reason.setRequiredIndicatorVisible(true);
-        Button record = new Button("Record Availability", event -> {
-                            if (!FormInputs.validate(dialog)) {
-                                return;
-                            }
-
-            try {
-                driverService.changeAvailability(new ChangeDriverAvailabilityCommand(
-                        driverId, availability.getValue(), Instant.now(), reason.getValue()));
-                dialog.close();
-                refreshGrid();
-                showSuccess("Availability report recorded as unverified.");
-            } catch (RuntimeException exception) {
-                showError("Record availability", exception);
-            }
-        });
-        record.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
-        dialog.add(new VerticalLayout(availability, reason));
-        dialog.getFooter().add(new Button("History", event -> openAvailabilityHistory(driverId)),
-                new Button("Close", event -> dialog.close()), record);
-        dialog.open();
-    }
-
-    private void openAvailabilityHistory(Long driverId) {
-        Dialog dialog = Dialogs.create();
-        dialog.setHeaderTitle("Driver Availability History");
-        dialog.setWidth("1000px");
-        Grid<DriverAvailabilityHistoryView> history = DataGrids.create();
-        history.addColumn(DriverAvailabilityHistoryView::previousAvailability).setHeader("Previous");
-        history.addColumn(DriverAvailabilityHistoryView::availability).setHeader("Reported Availability");
-        history.addColumn(DriverAvailabilityHistoryView::effectiveAt).setHeader("Effective Time");
-        history.addColumn(DriverAvailabilityHistoryView::recordedAt).setHeader("Recorded Time");
-        history.addColumn(DriverAvailabilityHistoryView::recordedBy).setHeader("Recorded By");
-        history.addColumn(DriverAvailabilityHistoryView::sourceType).setHeader("Source");
-        history.addColumn(DriverAvailabilityHistoryView::verificationStatus).setHeader("Verification");
-        history.addColumn(DriverAvailabilityHistoryView::reason).setHeader("Reason");
-        history.setItemsPageable(pageable -> driverService.availabilityHistory(driverId, pageable).getContent());
-        dialog.add(history);
-        dialog.getFooter().add(new Button("Close", event -> dialog.close()));
-        dialog.open();
-    }
-
-    // employment status
-
-    private void openStatusDialog(
-            Long driverId,
-            String currentStatus) {
-
-        Dialog dialog =
-                Dialogs.create();
-
-        dialog.setHeaderTitle(
-                "Change Employment Status"
-        );
-
-        ComboBox<String> statusCombo =
-                FormInputs.choice(new ComboBox<>("New Status"));
-        statusCombo.setRequiredIndicatorVisible(true);
-
-        statusCombo.setItems(
-                EMPLOYMENT_STATUSES
-        );
-
-        statusCombo.setValue(
-                currentStatus
-        );
-
-        statusCombo.setRequiredIndicatorVisible(
-                true
-        );
-
-        dialog.add(statusCombo);
-
-        Button saveButton =
-                new Button(
-                        "Update Status",
-                        event -> {
-                            if (!FormInputs.validate(dialog)) {
-                                return;
-                            }
-
-
-                            String status =
-                                    statusCombo.getValue();
-
-                            if (status == null
-                                    || status.isBlank()) {
-
-                                showErrorNotification(
-                                        "Select an employment status."
-                                );
-
-                                return;
-                            }
-
-                            try {
-
-                                driverService
-                                        .changeEmploymentStatus(
-                                                driverId,
-                                                status
-                                        );
-
-                                dialog.close();
-
-                                refreshGrid();
-
-                                showSuccess(
-                                        "Status updated successfully."
-                                );
-
-                            } catch (RuntimeException exception) {
-
-                                showError(
-                                        "Update status",
-                                        exception
-                                );
-                            }
-                        }
-                );
-
-        saveButton.addThemeVariants(
-                ButtonVariant.LUMO_PRIMARY
-        );
-
-        Button cancelButton =
-                new Button(
-                        "Cancel",
-                        event -> dialog.close()
-                );
-
-        dialog.getFooter().add(
-                cancelButton,
-                saveButton
-        );
-
-        dialog.open();
-    }
-
-    // archive driver
-
-    private void openArchiveDialog(
-            DriverSummaryView driver) {
-
-        ConfirmationDialog dialog =
-                new ConfirmationDialog();
-
-        dialog.setHeader(
-                "Archive Driver?"
-        );
-
-        dialog.setText(
-                "Archive driver "
-                        + driver.fullName()
-                        + "? The driver will be removed "
-                        + "from the active driver list."
+    // --- archive driver ---
+    private void openArchiveDialog(DriverSummaryView driver) {
+    	ConfirmationDialog dialog = new ConfirmationDialog();
+				           dialog.setHeader( "Archive Driver?");
+				           dialog.setText(
+				                "Archive driver "
+				                        + driver.fullName()
+				                        + "? The driver will be removed "
+				                        + "from the active driver list."
         );
 
         dialog.setCancelable(true);
+        
+        // archive
+        dialog.setConfirmText("Archive Driver");
+        dialog.setConfirmButtonTheme("error primary");
+        dialog.addConfirmListener(event -> {
 
-        dialog.setConfirmText(
-                "Archive Driver"
-        );
+        try {
+        driverService.archiveDriver(driver.id());
+        // success
+        refreshGrid();
+        closeDetails();
+        showSuccess("Driver archived successfully.");
 
-        dialog.setConfirmButtonTheme(
-                "error primary"
-        );
-
-        dialog.addConfirmListener(
-                event -> {
-
-                    try {
-
-                        driverService.archiveDriver(
-                                driver.id()
-                        );
-
-                        refreshGrid();
-
-                        closeDetails();
-
-                        showSuccess(
-                                "Driver archived successfully."
-                        );
-
-                    } catch (RuntimeException exception) {
-
-                        showError(
-                                "Archive driver",
-                                exception
-                        );
-                    }
-                }
-        );
+        // error
+        } catch (RuntimeException exception) {
+        showError("Archive driver", exception);
+        }});
 
         dialog.open();
     }
 
+// --- ADDITIONAL ---
+    
     // refresh grid
-
     private void refreshGrid() {
         grid.getDataProvider().refreshAll();
     }
 
-    // search normalization
-
-    private static String normalizeSearchFilter(
-            String value) {
-
+    // filter search
+    private static String normalizeSearchFilter(String value) {
         if (value == null) {
             return "";
         }
-
         return value.trim();
     }
 
     // notifications
-
-    private void showSuccess(
-            String message) {
-
-        Notification.show(
+    private void showSuccess(String message) {
+    	
+    Notification.show(
                         message,
                         3000,
                         Notification.Position.TOP_CENTER
                 )
-                .addThemeVariants(
-                        NotificationVariant.LUMO_SUCCESS
-                );
+                .addThemeVariants(NotificationVariant.LUMO_SUCCESS);
     }
 
     private void showError(
@@ -954,10 +705,9 @@ public class DriverManagementView extends VerticalLayout {
         com.transit.arctransit.common.ui.ApplicationErrors.show(exception);
     }
 
-    private void showErrorNotification(
-            String message) {
+    private void showErrorNotification(String message) {
 
-        Notification.show(
+    Notification.show(
                         message,
                         4000,
                         Notification.Position.TOP_CENTER

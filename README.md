@@ -1,5 +1,6 @@
-# Arc Transit
-### Transit Operations Coordination and Operational-State Reconciliation Platform
+<img src="https://readme-typing-svg.herokuapp.com?font=Anaheim&size=32&duration=3000&pause=2000&color=FF073A&width=1000&lines=Arc+Transit;Transit+Operations+Coordination+and+Operational-State+Reconciliation+Platform" alt="Typing SVG" />
+
+---
 
 ![image](docs/arc-ui-1.png)
 
@@ -7,29 +8,36 @@
 
 ![image](docs/arc-ui-2.png)
 
-
-
 # Directories
 
-1. [problem statement](#problem-statement)
-2. [proposed solution](#proposed-solution)
-3. [project objectives](#project-objectives)
-4. [success criteria](#success-criteria)
-5. [requirements in detail](#requirements-in-detail)
-6. [user roles](#user-roles)
-7. [constraints](#constraints)
-8. [assumptions](#assumptions)
-9. [scope](#scope)
+1. [Problem statement and proposed solution](#i-problem-statement-and-proposed-solution)
+   → [Auditability of records](#auditable--traceable-historical-records-of-fleet-management-activities)
+   → [Reconciliation engine](#reconciliation-engine)
+2. [Project objectives](#ii-project-objectives)
+3. [Scope and limitations](#iii-scope-boundaries-and-limitations)
+4. [User roles](#iv-users)
+5. [System feasibility and trade-offs](#-identified-feasibility-and-system-tradeoffs)
+6. [How to use it](#vi-how-to-use-it)
+7. [Installation and setup](#vii-installation-and-setup)
+8. [Extras](#viii-extras)
 
 # Additional
 
-1. [**detailed overview**](docs/arc-transit.md)
-2. [**progress tracking**](edit.md)
-3. [**what I'm still working at**](#what-im-still-working-at)
-4. [**additional features plan**](docs/additional-features.md)
+→ [**additional features plan**](docs/additional-features.md)
+→ [how did i come up with this idea](docs/arc-transit.md)
+→ [progress tracking](edit.md) / [logging](logs.md)
 
+## What I'm still working at
 
-## 1. Problem statement and proposed solution
+-> QA / workflow tests
+-> performance and database query tests
+-> security and privacy tests
+-> active deployment tests
+-> formal references for character limits and keywords naming
+
+[logs.md](logs.md) records a logs of frontend builds with 253 automated tests passing on 22 October 2026. It also records browser checks for selected features.
+
+## I. Problem statement and proposed solution
 
 ### Problem statement
 
@@ -59,11 +67,121 @@ The main design principles are:
 
 For example, a staff member records a radio report that a bus has a flat tire. The report retains its source and effective time and begins as unverified. It does not automatically change the bus's availability. Authorized personnel review the information and separately record the necessary incident, maintenance, availability, or dispatch action. Reconciliation can then identify defined inconsistencies among those records.
 
-For clarifying on how Reconciliation Engine works, it means checking existing application records against explicit consistency rules. A case identifies the rule and affected records for human review. It does not determine which report describes physical reality or silently resolve an uncertain operational decision.
+### Auditable / Traceable Historical Records of Fleet Management Activities
 
-## 2. Project objectives and success criteria
+Arc Transit keeps the latest recorded state of a bus so staff can see what to work with today. It also keeps a history of important changes so staff can go back and see how that state was reached. A bus can still be registered and active while its recorded availability is `OUT_OF_SERVICE`.
 
-### Project objectives
+| Record | What it answers | Example |
+| --- | --- | --- |
+| Current state | What does Arc Transit show right now? | Bus 021 is recorded as `OUT_OF_SERVICE`. |
+| Business history | What changed, when did it apply, and why? | Bus 021 changed from `AVAILABLE` to `OUT_OF_SERVICE` because staff received a flat tire report. |
+| Audit Log | Who took the action, when, and what was the result? | The log shows the account that saved the availability change, the fleet record ID, the time, and the success outcome. |
+→ **example scenario:**
+At 8:10 a.m., a driver radios in that Bus 021 has a flat tire. At 8:25 a.m., a staff member saves an availability change and enters 8:10 a.m. as the effective time. The bus now shows as `OUT_OF_SERVICE`. Its availability history keeps the previous and new values, the reason, the source, and the username that made the entry. It keeps both times because staff reported the condition as applying from 8:10 a.m. and saved the change at 8:25 a.m. In Fleet Management, open the bus status dialog and select **History** to see these entries. The verification field shows `UNVERIFIED` for this availability entry. It records what staff entered based on the report.
+
+The availability update, its history entry, and its success audit entry are saved together. If the save fails, the update and its history roll back together. An administrator can find the action in **Audit Log** and match it to the fleet record. The log also records selected failed actions and denied access attempts.
+
+The same idea applies to related work. Maintenance records keep their status changes, dispatch records keep events such as cancellation, and operational reports keep their review history. A dispatch assignment also keeps the route version it used, so staff can still see the route used for that assignment after the route changes. PostgreSQL protects the audit log and the main history tables from edits or deletions to their entries. New changes add new entries.
+
+### Reconciliation Engine
+
+Arc Transit uses reconciliation to find saved records that disagree or need a follow-up. For example, Dispatch might still show Bus 021 on a scheduled trip after Fleet Management has recorded it as `OUT_OF_SERVICE`. The engine flags that assignment in the **Exception Queue** so an administrator can check it.
+
+**Validation and reconciliation happen at different times.** If someone tries to assign a bus that is already out of service, Dispatch blocks the new assignment. If the assignment already exists when someone changes the bus's availability, reconciliation can flag it on the next run. The scan works from the records staff have entered. Its result tells you what the system found in those records.
+
+#### What happens when the system administrator runs it
+
+A system administrator clicks **Run Reconciliation** on the Dashboard or **Run Reconciliation Engine** in the Exception Queue. The scan runs on request. It checks maintenance and dispatch first, then looks for aging trips and incidents, then checks operational reports.
+
+```mermaid
+flowchart TD
+    Start["Administrator runs reconciliation"] --> Lock["Wait for any other scan to finish<br/>Record that this run started"]
+    Lock --> Maintenance["1. Read maintenance records<br/>Find buses on hold and buses with work in progress<br/>Flag the bus if it still shows AVAILABLE during work"]
+    Maintenance --> Dispatch["2. Check scheduled and in-progress assignments<br/>Read the linked bus, driver and assigned route version<br/>Check availability, maintenance holds, license expiry and route dates"]
+    Dispatch --> Aging["3. Check how long records have been open<br/>Compare in-progress trips and open incidents with their time limits"]
+    Aging --> Reports["4. Check operational reports<br/>Look for unverified reports and compare their effective time with the stale cutoff"]
+    Reports --> Finish["Record that the run completed<br/>Save the run's new cases and audit entries"]
+
+    Maintenance -.-> Match
+    Dispatch -.-> Match
+    Aging -.-> Match
+    Reports -.-> Match
+    Match["For each rule that matches"] --> Duplicate{"Same rule, record type and ID<br/>already has an unresolved case?"}
+    Duplicate -->|Yes| Keep["Keep the existing case and continue"]
+    Duplicate -->|No| Create["Save a new OPEN case<br/>Write an EXCEPTION_DETECTED audit entry<br/>Continue checking"]
+```
+
+The dotted paths show what happens during each step when a rule matches. A record can match more than one rule, so finding one issue does not end the check for that record. With no match, the scan moves on. PostgreSQL lets one scan run at a time and also prevents duplicate unresolved cases. If a check throws an error, the new cases from that run roll back together. The failure is recorded separately in the Audit Log.
+
+#### The ten exception rules
+
+The **Rule** column tells you exactly why a case exists. **Type** tells you the kind of issue, and **Severity** tells you the priority the code gives it. In the current scan, contradictions are **HIGH**. Aging records and reports waiting for review are **MEDIUM**.
+
+##### Records that disagree (`CONTRADICTION`)
+
+The five assignment rules below apply to both `SCHEDULED` and `IN_PROGRESS` assignments. They check the bus, driver and route version already linked to that assignment.
+
+| Rule code                           | Case points to      | What opens the case                                                                                                                                                                                                                                                                       |
+| ----------------------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MAINTENANCE_AVAILABILITY_CONFLICT` | Fleet unit          | Maintenance work on the bus is `IN_PROGRESS` while the bus still shows `AVAILABLE`.                                                                                                                                                                                                       |
+| `ASSIGNMENT_VEHICLE_UNAVAILABLE`    | Dispatch assignment | The assigned bus is archived, its administrative status is anything other than `ACTIVE`, or its recorded availability is anything other than `AVAILABLE`. A bus can be active and still be unavailable.                                                                                   |
+| `ASSIGNMENT_MAINTENANCE_HOLD`       | Dispatch assignment | The assigned bus has a maintenance record in `REQUESTED`, `APPROVED` or `IN_PROGRESS`. The bus can be on hold before anyone starts the repair.                                                                                                                                            |
+| `ASSIGNMENT_DRIVER_UNAVAILABLE`     | Dispatch assignment | The assigned driver is archived, their employment status is anything other than `ACTIVE`, or their recorded availability is anything other than `AVAILABLE`.                                                                                                                              |
+| `ASSIGNMENT_DRIVER_LICENSE_EXPIRED` | Dispatch assignment | The driver's license expiry date is missing or falls before the assignment's service date. An expiry date on the service date itself passes this rule.                                                                                                                                    |
+| `ASSIGNMENT_ROUTE_VERSION_INVALID`  | Dispatch assignment | The assignment has no route version ID, or its regular route version does not cover the service date. The start date counts and the end date is the first day outside that version. Older assignments linked to a legacy route snapshot keep that snapshot without the date-window check. |
+
+The two maintenance rules answer different questions. A request can place a bus on hold for an assignment even before work starts. The fleet-level rule looks for work already in progress while the bus still shows as available.
+
+##### Records that may be out of date (`STALE_STATE`)
+
+| Rule code | Case points to | What opens the case |
+| --- | --- | --- |
+| `AGING_ACTIVE_TRIP` | Dispatch assignment | The trip is still `IN_PROGRESS` more than **2 hours** after its actual departure. If actual departure is missing, the scan uses scheduled departure. A trip still marked `SCHEDULED` falls outside this rule. |
+| `AGING_OPEN_INCIDENT` | Incident | The incident is still `REPORTED`, `ACKNOWLEDGED` or `INVESTIGATING` more than **24 hours** after its recorded report time. |
+| `STALE_OPERATIONAL_REPORT` | Operational report | The report's **effective time** is **2 hours old or more**. The effective time is when the report says the condition applied. Archived and `REJECTED` reports are skipped. A `CONFIRMED` report can still become stale. |
+
+These time limits are defaults and can be changed in configuration. A report can also display an `AGING` label after 30 minutes by default. The freshness rule opens a case at the **stale** cutoff.
+
+##### Reports waiting for review (`MISSING_DATA`)
+
+| Rule code | Case points to | What opens the case |
+| --- | --- | --- |
+| `UNVERIFIED_OPERATIONAL_REPORT` | Operational report | The report is still `UNVERIFIED` and has not been archived. The next scan can flag it as soon as it exists, even if someone just entered it. |
+
+For this rule, the missing step is a review. The report itself is already there. An unverified report past the stale cutoff can have **two** cases because review status and age are checked separately. A disputed report can trigger the stale rule based on its age.
+
+Dispatch handles checks such as overlapping bookings and professional license type when staff create or start an assignment. Those checks are separate from the ten rules the reconciliation scan runs.
+
+#### What happens to a case after it is opened
+
+The case shows its own ID, the rule that fired, the type and ID of the affected record, its severity, a description and the time it was detected. Start with the rule and the affected record. A case pointing to a dispatch assignment may lead you to check several records, including its bus, driver or route version.
+
+```mermaid
+flowchart TD
+    Open["OPEN<br/>The scan found a rule match"] -->|Acknowledge| Acknowledged["ACKNOWLEDGED<br/>Record who acknowledged it and when"]
+    Acknowledged -->|Investigate| Investigating["INVESTIGATING<br/>Review the affected record and related records"]
+    Investigating --> Review{"What did the review find?"}
+    Review -->|Action needed| Change["Handle it in the relevant screen<br/>For example, cancel the affected assignment"]
+    Change --> Resolved["RESOLVED<br/>Enter a note explaining what was done"]
+    Review -->|Already handled| Resolved
+    Review -->|No action needed| Dismissed["DISMISSED<br/>Enter a note explaining why"]
+    Resolved --> Closed["Keep the closed case, note and closing time"]
+    Dismissed --> Closed
+    Closed -.-> Recheck{"Does a later manual scan<br/>still find the same issue?"}
+    Recheck -->|Yes| New["Open a new case<br/>Keep the closed case in the queue"]
+    Recheck -->|No| Done["No new case for this rule and record"]
+```
+
+An unresolved case is one marked `OPEN`, `ACKNOWLEDGED` or `INVESTIGATING`. If a later scan finds the same rule for the same record type and ID, it leaves that case where it is. If staff fix the source record, the administrator still closes the case in the queue. **Resolve** and **Dismiss** both require a note and save who closed the case and when. The close action changes the case. Any changes to the bus, trip or report are saved separately in their own screens.
+
+→ **example with one report and one scheduled bus:**
+1. **8:10 a.m.** A driver radios in about a flat tire on Bus 021. Staff enter the report at **8:25 a.m.** and use 8:10 a.m. as its effective time. The report starts as `UNVERIFIED`. The bus's saved availability stays as it was.
+2. **8:30 a.m.** The administrator runs the scan. It opens `UNVERIFIED_OPERATIONAL_REPORT` for the report. The report is only 20 minutes old based on its effective time.
+3. **After the first scan.** Staff record Bus 021 as `OUT_OF_SERVICE` in Fleet Management. The next scan can open `ASSIGNMENT_VEHICLE_UNAVAILABLE` for a trip still scheduled with that bus. The trip stays scheduled until someone takes action in Dispatch.
+4. **10:10 a.m.** If the report is still active and unverified, a scan can now open `STALE_OPERATIONAL_REPORT` for that same report. It keeps the existing unverified case if that case is still unresolved. One case asks someone to review the report. The other tells them how old the reported information is.
+5. The administrator checks the original records, handles the affected trip and report through their own screens, and records the outcome on the cases. The queue shows what Arc Transit detected and how someone followed up. The radio report remains a record of what was reported.
+
+## II. Project Objectives
 
 The main objective is to develop and evaluate a transit operations prototype that maintains a coherent and traceable operational record using primarily human-entered information.
 
@@ -77,65 +195,56 @@ The project has eight specific objectives:
 6. Restrict actions according to user role and retain useful audit information without copying credentials into audit records.
 7. Present operational summaries based on saved information, with clear limits on freshness and verification.
 8. Evaluate workflow correctness, historical consistency, authorization, traceability, and performance through repeatable tests.
-
 ### Success criteria
 
 The following criteria define the evidence required for evaluation. They are acceptance targets, not a statement that the project has already met them.
 
-| Area | Success criterion | Evidence to retain |
-| --- | --- | --- |
-| Assignment validation | Every defined valid control case is accepted and every defined invalid case is rejected, with no partial save | Expected and actual results for qualification, availability, route dates, time boundaries, and resource conflicts |
-| Historical route context | Later route changes do not change the route version of an existing assignment | Before-and-after references and route-version tests |
-| State and business history | Successful changes retain their required history; failed transactions do not leave partial state or history | Transaction, rollback, and history checks |
-| Operational reporting | Required source, user, recording time, effective time, affected record, and review details are present | Report and verification-history checks |
-| Reconciliation | Each supported seeded contradiction is detected; normal controls are not incorrectly flagged; repeated scans do not duplicate an unresolved case | Expected cases, actual cases, precision, recall, and scan duration |
-| Recovery traceability | The required links among a report, affected record, incident, maintenance, and follow-up action can be followed in the tested scenario | Linked record details and scenario results; unsupported links remain documented gaps |
-| Authorization | Every action in the agreed role-action matrix permits the correct role and rejects unauthorized access | Service and browser authorization results |
-| Audit | Every selected protected action records the required actor, time, action, affected record, and outcome without credential leakage | Audit-completeness checks and inspected samples |
-| User workflow | A tester can complete the agreed end-to-end walkthrough using the documented controls | Completed manual test record, errors, fixes, and retest results |
-| Build and recovery | The release candidate passes its required build and database tests, starts successfully, and has a demonstrated backup restore | Build logs, startup evidence, migration results, and restore record |
+| Area                       | Success criterion                                                                                                                                | Evidence to retain                                                                                                |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| Assignment validation      | Every defined valid control case is accepted and every defined invalid case is rejected, with no partial save                                    | Expected and actual results for qualification, availability, route dates, time boundaries, and resource conflicts |
+| Historical route context   | Later route changes do not change the route version of an existing assignment                                                                    | Before-and-after references and route-version tests                                                               |
+| State and business history | Successful changes retain their required history; failed transactions do not leave partial state or history                                      | Transaction, rollback, and history checks                                                                         |
+| Operational reporting      | Required source, user, recording time, effective time, affected record, and review details are present                                           | Report and verification-history checks                                                                            |
+| Reconciliation             | Each supported seeded contradiction is detected; normal controls are not incorrectly flagged; repeated scans do not duplicate an unresolved case | Expected cases, actual cases, precision, recall, and scan duration                                                |
+| Recovery traceability      | The required links among a report, affected record, incident, maintenance, and follow-up action can be followed in the tested scenario           | Linked record details and scenario results; unsupported links remain documented gaps                              |
+| Authorization              | Every action in the agreed role-action matrix permits the correct role and rejects unauthorized access                                           | Service and browser authorization results                                                                         |
+| Audit                      | Every selected protected action records the required actor, time, action, affected record, and outcome without credential leakage                | Audit-completeness checks and inspected samples                                                                   |
+| User workflow              | A tester can complete the agreed end-to-end walkthrough using the documented controls                                                            | Completed manual test record, errors, fixes, and retest results                                                   |
+| Build and recovery         | The release candidate passes its required build and database tests, starts successfully, and has a demonstrated backup restore                   | Build logs, startup evidence, migration results, and restore record                                               |
 
 Precision is the proportion of detected cases that match the expected contradictions. Recall is the proportion of known seeded contradictions that the scan detects. Record the counts as well as the percentages, including cases the system misses or flags incorrectly.
 
 The supplied draft also contains these initial performance targets:
 
-| Measure | Planned target | Required test condition |
-| --- | --- | --- |
-| Dashboard initial load | Under 3 seconds | Authenticated session with a documented dataset of approximately 500 fleet records and related operational data |
-| Fleet search and filtering | p95 under 300 milliseconds | Repeatable searches against the same dataset after a defined warm-up |
-| Login | p95 under 500 milliseconds | Controlled load of 50 concurrent virtual users |
+| Measure                    | Planned target             | Required test condition                                                                                         |
+| -------------------------- | -------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Dashboard initial load     | Under 3 seconds            | Authenticated session with a documented dataset of approximately 500 fleet records and related operational data |
+| Fleet search and filtering | p95 under 300 milliseconds | Repeatable searches against the same dataset after a defined warm-up                                            |
+| Login                      | p95 under 500 milliseconds | Controlled load of 50 concurrent virtual users                                                                  |
 
 The p95 value is the response time within which 95 percent of the measured requests finish. Before measuring, document the hardware, software versions, database size, browser or load tool, network conditions, test duration, and measurement boundaries. These draft targets may be revised with a recorded reason before final evaluation. Browser rendering, server execution, and database query time must be reported separately where they measure different parts of an action.
 
-## What I'm still working at
+## III. Scope, boundaries, and limitations
 
-[CODEX_PROGRESS.md](CODEX_PROGRESS.md) records a successful production frontend and JAR build with 253 automated tests passing on 22 October 2026. It also records browser checks for selected features. Those results apply to the source and environment tested at that time; they do not establish that every manual check or performance target has passed.
-
-The same record leaves normal browser text-entry submission unresolved after a registration attempt showed visible values but still reported required fields. That observation needs reproduction and investigation. A complete manual walkthrough, measured performance evaluation, backup/restore exercise, and deployment evaluation remain separate work.
-
-This README revision was checked against source files and configuration. Application builds, database migrations, and browser workflows were not executed as part of the documentation revision.
-
-## 3. Scope, boundaries, and limitations
-
-### Included scope
+### What's Included
 
 Arc Transit represents one simulated or test organization, such as a Philippine bus operator or cooperative. It is intended for internal staff using a browser. The current application contains the following areas:
 
 ![image](docs\arc-workflow.png)
 
-| Area | Included behavior |
-| --- | --- |
-| Fleet | Bus registration, administrative state, recorded availability, availability history, and controlled archival |
-| Drivers | Identity, employment status, license information, separate availability, history, and controlled archival |
-| Routes | Stable route identity, effective-dated definitions and stops, reusable departure schedules, and historical references |
-| Dispatch | Dated bus-driver-route assignments, planned intervals, eligibility checks, start/completion/cancellation, and business history |
-| Operational reports | Staff, phone, and radio reports with affected records, effective times, freshness labels, administrator review, and archival |
-| Incidents | Reported issues, affected records, investigation, resolution, closure, history, and supported report/maintenance links |
-| Maintenance | Work requests, approval, work in progress, completion/cancellation, history, and effects on assignment eligibility |
-| Reconciliation | Deterministic consistency scans, rule-specific exceptions, and recorded human review |
-| Dashboard | Descriptive summaries of saved records, with an external road-map and weather reference |
-| Archives | Administrator access to retained records, supported restoration, and guarded permanent deletion where provided |
-| Accounts and audit | Staff authentication, two application roles, account administration, protected-action records, and administrator audit search |
+| Area                | Included behavior                                                                                                              |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Fleet               | Bus registration, administrative state, recorded availability, availability history, and controlled archival                   |
+| Drivers             | Identity, employment status, license information, separate availability, history, and controlled archival                      |
+| Routes              | Stable route identity, effective-dated definitions and stops, reusable departure schedules, and historical references          |
+| Dispatch            | Dated bus-driver-route assignments, planned intervals, eligibility checks, start/completion/cancellation, and business history |
+| Operational reports | Staff, phone, and radio reports with affected records, effective times, freshness labels, administrator review, and archival   |
+| Incidents           | Reported issues, affected records, investigation, resolution, closure, history, and supported report/maintenance links         |
+| Maintenance         | Work requests, approval, work in progress, completion/cancellation, history, and effects on assignment eligibility             |
+| Reconciliation      | Deterministic consistency scans, rule-specific exceptions, and recorded human review                                           |
+| Dashboard           | Descriptive summaries of saved records, with an external road-map and weather reference                                        |
+| Archives            | Administrator access to retained records, supported restoration, and guarded permanent deletion where provided                 |
+| Accounts and audit  | Staff authentication, two application roles, account administration, protected-action records, and administrator audit search  |
 
 ### Domain boundaries
 
@@ -167,11 +276,9 @@ The prototype depends on its application server, PostgreSQL, and browser connect
 
 Performance, accessibility, privacy governance, retention periods, backup schedules, and operational readiness still need evaluation in the intended environment. Existing controls are not evidence of complete security or legal compliance. Production use requires decisions about lawful data handling, access, retention, recovery, and external-service licensing.
 
-## 4. Users
+## IV. Users
 
 The application currently has two roles. Drivers and passengers do not have a dedicated application role or client. A driver record is an operational record, not a staff login account.
-
-![image](app://a0ab5c7cebcf35584c2e488edc10c053b639/C:/projects/arc-transit/docs/arc-user-flow.png?1795334973820)
 
 | User                                  | Purpose                                                                                                       | Current browser access                                                                                                                   |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
@@ -184,9 +291,9 @@ The latest proposal describes a broader operations-staff role for incidents and 
 
 Other project stakeholders include the developer and maintainer, people reviewing the proposed operator workflow, and evaluators who inspect software evidence. These responsibilities do not create additional system permissions. An organization's maintenance personnel or supervisors would need an explicitly approved access model before receiving separate roles.
 
-## 5. Feasibility and technical constraints
+## V. System Architecture
 
-### Architecture and implementation approach
+### Architecture and Implementation approach
 
 Arc Transit uses one Java application with internal business modules, commonly called a modular monolith. It is built and deployed as one unit, while application services separate responsibilities and control validation, authorization, and transactions.
 
@@ -207,15 +314,21 @@ Arc Transit uses one Java application with internal business modules, commonly c
 | Leaflet and external providers | Locally bundled Leaflet 1.9.4, OpenStreetMap road tiles, and Open-Meteo weather                            |
 | Sortable Layout                | Vaadin add-on 3.0.1 for sidebar ordering                                                                   |
 
-Declared dependency versions describe the checked repository configuration. They are not a recommendation to upgrade or a claim about the latest vendor release.
-
-The business modules are `auth`, `fleet`, `driver`, `route`, `dispatch`, `reporting`, `incident`, `maintenance`, `reconciliation`, `analytics`, and `audit`. Shared interface helpers and validation support remain under `common`.
+The business modules are `auth`, `fleet`, `driver`, `route`, `dispatch`, `reporting`, `incident`, `maintenance`, `reconciliation`, `analytics`, and `audit`. Shared interface helpers and validation support remain under `common`. [Check each modules functions here](#What's-Included)
 
 ### Deployment Architecture
+
 ![image](docs\arc-deployment-architecture.png)
 
+### ### Identified Feasibility and System Tradeoffs
 
-### Feasibility and tradeoffs
+| Feasibility feature                | Description and what it does                                                                                                               | Identified trade-offs                                                                                                                | Better system implementation                                                                                         | My approach and why                                                                                                                                                                        |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **One Java application**           | Keeps fleet, dispatch, maintenance, and other modules in one Spring Boot application. Staff use one system and there is one app to deploy. | The modules are released together and share the same application resources.                                                          | If one part eventually needs its own release or scaling schedule, consider running just that part separately.        | I kept one deployment because the current workflows fit together. Separate services would add network calls and more deployment work without a measured need.                              |
+| **PostgreSQL for related records** | Links buses, drivers, route versions, assignments, and history. Transactions let related changes save together.                            | As data grows, large searches and scans can cost more. Schema changes also need care because existing records have to carry forward. | Measure slow queries, add indexes where they help, and test migrations and restores on a copy.                       | I kept one PostgreSQL database with Flyway migrations. Splitting the data would make shared updates harder and would need a clear reason backed by tests.                                  |
+| **Vaadin for staff screens**       | Keeps the existing screens and lets most application work stay in Java.                                                                    | The first run or a dependency change can trigger a frontend build. Active browser sessions also use server resources.                | Build the frontend during packaging and test how the app and database handle concurrent staff sessions.              | I kept Vaadin because it already supports the staff screens. Moving to another frontend would mean rebuilding those screens before we know where capacity is limited.                      |
+| **Current state and history**      | Shows the latest record quickly and keeps separate entries for important changes.                                                          | Saving and keeping both takes more storage and needs tests to make sure they stay in sync.                                           | Test that related writes roll back together, then measure history growth before deciding how to retain it over time. | I kept the current record and saved the changes staff need to trace. Rebuilding each current record from its full event history would add work beyond what these screens and reviews need. |
+| **Rule-based reconciliation**      | Checks saved records against written rules and gives staff a reason for each case.                                                         | It only finds the cases the rules cover. Old, missing, or incorrect entries can still affect the results.                            | Test the rules with known conflicts and normal cases. Add rules when real workflow examples show a gap.              | I used explicit rules and human review because staff can see why every case was flagged. Automatic decisions would need more reliable evidence about what happened in the field.           |
 
 The existing Java and PostgreSQL implementation provides a practical base for incremental development. A single deployment avoids the additional network and operational work of microservices. Relational constraints and transactions suit assignments that connect vehicles, drivers, route versions, incidents, and history.
 
@@ -225,7 +338,7 @@ Keeping both current state and historical records makes daily queries practical 
 
 Rules are deterministic and inspectable. Their effectiveness depends on the selected rules and the quality of entered information. Adding Kafka, Redis, RabbitMQ, Kubernetes, another frontend framework, or unrelated infrastructure is not required by the current project scope.
 
-### External services and operating constraints
+### API and External services
 
 The dashboard uses OpenStreetMap tiles and Open-Meteo weather without requiring an API key in the current prototype. Browser requests disclose the viewed map area or selected weather coordinates, together with normal connection metadata. The application does not intentionally send staff records or operational reports to these providers.
 
@@ -235,7 +348,7 @@ OpenStreetMap's standard tile service requires attribution and normal caching an
 
 No production hosting budget, service-level commitment, or proven capacity is established here. These need an actual deployment plan and measurements. The project also needs an explicit repository licensing decision before distribution; dependency licenses do not automatically license the application.
 
-## 6. User manual
+## VI. How to use it
 
 These procedures follow the labels in the current source. They describe expected behavior and do not replace execution of the manual test plan. Use a dedicated test environment for examples. Replace sample identifiers if they are already in use.
 
@@ -390,7 +503,7 @@ Created and reset staff passwords must contain 8 to 16 printable ASCII character
 
 Account edits retain the account ID and password unless a separate reset is performed. Previous usernames remain reserved for historical attribution. Changing your own username or role signs out the editing session. Current/default administrator protections and grantor references can restrict archive deletion.
 
-### Read the dashboard and external reference map
+### Check the dashboard and external reference map
 
 Open `Dashboard Overview` to review the latest information saved in the application. Use the underlying operational modules to investigate a count or condition. A summary does not establish that all manual information is current or physically verified.
 
@@ -406,7 +519,7 @@ If a permission error appears, check the signed-in role with an administrator. I
 
 When finished, click `Logout` in the sidebar. The application should return to the login screen. Do not use a shared signed-in session as a substitute for individual staff accounts.
 
-## 7. Installation and setup
+## VII. Installation and Setup
 
 ### Prerequisites
 
@@ -560,8 +673,9 @@ Build success, Docker image execution, HTTPS configuration, migration execution,
 | An entered field still reports that it is required | Record the screen and whether the value was typed or pasted; reproduce the unresolved browser submission issue rather than marking it passed |
 | Map or weather is unavailable | Check internet access and the provider response; these external references are separate from saved operational records |
 
-## 8. Future implementation
+## VIII. Extras
 
+**PS (check this):** [**additional features plan**](docs/additional-features.md)
 ### Complete the current evaluation
 
 The immediate priority is to finish and record the existing manual walkthrough, reproduce the unresolved browser submission issue, fix confirmed defects, and retest affected workflows. Run a complete connected scenario after the fixes, including both roles and rejected actions. Preserve actual outcomes rather than treating an expected result as a passing test.

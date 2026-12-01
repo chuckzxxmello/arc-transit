@@ -130,7 +130,7 @@ class CompletedWorkArchiveIntegrationTest {
 
     private FleetUnitView bus() {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
-        return fleet.createUnit(new CreateFleetUnitCommand("ARC-" + suffix, "QA" + suffix, (short) 40));
+        return fleet.createUnit(new CreateFleetUnitErrorCommand("ARC-" + suffix, "QA" + suffix, (short) 40));
     }
 
     private long audit(String action, Long id) {

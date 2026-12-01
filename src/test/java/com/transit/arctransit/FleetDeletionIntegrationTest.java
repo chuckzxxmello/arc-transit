@@ -1,7 +1,7 @@
 package com.transit.arctransit;
 
 import com.transit.arctransit.common.exception.BusinessConflictException;
-import com.transit.arctransit.fleet.CreateFleetUnitCommand;
+import com.transit.arctransit.fleet.CreateFleetUnitErrorCommand;
 import com.transit.arctransit.fleet.FleetManagementService;
 import com.transit.arctransit.fleet.FleetUnitView;
 import com.transit.arctransit.maintenance.CreateMaintenanceCommand;
@@ -188,7 +188,7 @@ class FleetDeletionIntegrationTest {
 
     private FleetUnitView createBus() {
         String suffix = UUID.randomUUID().toString().substring(0, 8).toUpperCase(java.util.Locale.ROOT);
-        return fleet.createUnit(new CreateFleetUnitCommand("DEL-" + suffix, "P-" + suffix, (short) 40));
+        return fleet.createUnit(new CreateFleetUnitErrorCommand("DEL-" + suffix, "P-" + suffix, (short) 40));
     }
 
     private long unitCount(Long id) {

@@ -1,7 +1,3 @@
-### AI SLOP Instructions ###
-AGENTS.md
-CODEX_PROGRESS.md
-
 ### Maven build output ###
 target/
 .verification/
@@ -61,3 +57,7 @@ build/
 Thumbs.db
 /bin/
 /.apt_generated_tests/
+
+### AI ###
+AGENTS.md
+CODEX_PROGRESS.md

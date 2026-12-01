@@ -1,28 +1,3 @@
----
-title: "Arc Transit: Transit Operations Coordination and Operational-State Reconciliation Platform"
-aliases:
-  - Arc Transit Operational-State Reconciliation
-tags:
-  - arc-transit
-  - enterprise-software
-  - public-transport
-  - systems-engineering
-  - philippines
-  - operations
-  - research
-status: final-draft
-date_created: 2026-10-04
-date_researched: 2026-10-04
-last_reviewed: 2026-10-05
-source_window:
----
-
-# Arc Transit: Transit Operations Coordination and Fleet Intelligence Organization Platform
-
-A web-based transit-operations coordination application that supports fleet availability, driver availability, route definitions, dispatch assignments, incident handling, maintenance state, operational reporting, audit history, provenance, and rule-based reconciliation using primarily human-entered operational data.
-
----
-
 # I. INTRODUCTION
 
 The reviewed Philippine public-transport contexts and documentations regarding existing related application systems, shows that digital dispatch, GPS and telematics, workforce management, service scheduling, operations control, maintenance, passenger information, and data analytics are already established application system capabilities. The proposed project therefore does not claim novelty in these functions. Instead, it focuses on an operational-record and coordination model that remains usable when human-user data type of input information is an important source of operational state.

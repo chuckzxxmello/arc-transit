@@ -43,9 +43,9 @@ class FleetStateIntegrationTest {
         for (int capacity : new int[]{0, -1, 81, 600}) {
             String key = key();
             assertThrows(ConstraintViolationException.class, () -> fleet.createUnit(
-                    new CreateFleetUnitCommand(key, key, (short) capacity)));
+                    new CreateFleetUnitErrorCommand(key, key, (short) capacity)));
             assertThrows(ConstraintViolationException.class, () -> fleet.updateUnit(
-                    new UpdateFleetUnitCommand(unit.id(), unit.unitNumber(), unit.plateNumber(), (short) capacity)));
+                    new UpdateFleetUnitErrorCommand(unit.id(), unit.unitNumber(), unit.plateNumber(), (short) capacity)));
         }
         assertEquals((short) 80, fleet.getUnit(unit.id()).capacity());
     }
@@ -139,7 +139,7 @@ class FleetStateIntegrationTest {
 
     private FleetUnitView create(int capacity) {
         String key = key();
-        return fleet.createUnit(new CreateFleetUnitCommand(key, key, (short) capacity));
+        return fleet.createUnit(new CreateFleetUnitErrorCommand(key, key, (short) capacity));
     }
 
     private static String key() {

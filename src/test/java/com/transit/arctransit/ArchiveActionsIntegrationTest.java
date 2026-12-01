@@ -223,7 +223,7 @@ class ArchiveActionsIntegrationTest {
 
     private DispatchAssignmentView trip() {
         String code = name().toUpperCase();
-        var bus = fleet.createUnit(new CreateFleetUnitCommand(code, "P-" + code, (short) 40));
+        var bus = fleet.createUnit(new CreateFleetUnitErrorCommand(code, "P-" + code, (short) 40));
         fleet.changeAdministrativeStatus(bus.id(), "ACTIVE");
         fleet.changeAvailability(new ChangeVehicleAvailabilityCommand(bus.id(), "AVAILABLE", Instant.now(), "Sample fixture"));
         var driver = drivers.registerDriver(driverCommand(null));

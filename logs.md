@@ -690,3 +690,83 @@ Next tasks are deployment/browser acceptance and controlled performance/security
 - VERIFIED visual review: all 60 QA template pages were inspected before authoring and all 46 final v2 output pages were inspected at native resolution in unscaled paired spreads. V1 stretched justified steps/references; V2 fixes those paragraphs. No final clipping, overlaps, broken tables, blank pages or footer collisions remain. The approved hidden read-only Word PDF export and packaged render_docx.py rasterizer supplied internal previews. Internal PDFs/PNGs are QA evidence, not deliverables.
 - Published SHA256: performance b4a83fbfa4bb0b6b9d92d4b94225f59dc27d634866761bf7ac3c144c0788393d; security 30241b6ceebb68561ae76992bd0d252b0cf05d98d44a67da7f207513b47d9bbb; release ead99d41906eb5064c1eb13d76db138adf59fad8727b948e4393fc2872397b69. Evidence: .verification/criteria-oct29/artifact.md, template-audit.json, input-hashes.json, requirements.json, sheet.py, performance.py, security.py, release.py, build.py, manifest.json, verify.py, content-checks.json, visual-review.json, publish.py, publication.json and published-checks.json, together with the final v2 PDFs and page PNGs.
 - No application code/configuration edit, .env read, browser session, database operation, new application build/test run, benchmark, dependency/security scan, restore, deployment, workflow creation, branch, commit or push was performed. These sheets explain how to run and evaluate those checks later. Existing gaps G01-G10/O01 remain open; no missing control or incomplete execution was marked passed.
+
+
+## latest notes (2026-11-27)
+
+ps: for namings on the vaadin user-interface namings only, not on the actual java / sql business logic
+
+A. **Login**
+Text limit for Username is maximum **32 characters**.
+Text limit for Password is maximum **32 characters**.
+
+B. **Fleet Management**
+Text limit for Unit Number is maximum **30 characters**.
+Text limit for Plate Number is maximum **20 characters**.
+The Reason for Availability Change only allows at least **500-character limits**.
+Capacity values cannot use letters or special characters or exceeds the maximum limit of 80.
+Capacity values also cannot be set to a negative value.
+Reason for Availability Change must contain **1 to 500 characters**.
+
+2.
+An error message: Enter a number from 1 to 80 only, should appear when you try to input exceeding limit for Capacity.
+
+3.
+prevent the user entering these on **Unit Number**, (add notification to use "-" or underscore dashes)
+"the quick brown fox jumps 1234" (text with spaces and without "-" or underscore dashes)
+the input must be connected like
+-SampleTextThirtyCharactersLong
+-Sample-Text-Thirty-Character
+
+4.
+fix initial reason:  "Availability is unknown until reported by staff." -> "Availability not set."
+fix "Bus Status: ARC-T901" -> "Bus Status of ARC-T901" title
+
+5.
+fix these Effective Time / Recorded Time inputs:
+2026-10-25T04:39:13.206923Z - this is hard to understand
+to
+2026-10-25 (04:35 AM/PM) - please use AM/PM not 14:30 type shit
+
+6.
+What is the purpose of "Verification" column in the history?
+
+7.
+Missing required selections and missing availability reasons do not save.
+Display messages will appear: Select a valid administrative status.
+Select a valid reported availability.
+The **Reason for Availability Change** only allows at least **500-character limits****.**
+
+C. **Driver Management**
+Text limit for First Name and Last Name is maximum 50 characters.
+Text limit for License Number is maximum 50 characters.
+Text limit for Contact Number is maximum 11 characters.
+
+
+**Dispatch and Assignment**
+set Dispatch & Assignment to Dispatch and Assignment
+
+Text limit for Username is maximum **32 characters**.
+Text limit for Password is maximum **32 characters**.
+
+
+
+
+fix search field size
+Text limit for Search is maximum **32 characters**.
+use grids on record Details view
+
+
+key things to remember:
+2.
+-> debug ng program, optimize functionality and ui/ux workflow
+-> test api, java service logic, database
+-> clean the codebase, create terminal interface
+-> create the most organized system logical diagrams
+
+3.
+-> FOCUS
+-> system usabilty, workability, purpose
+-> systems oriented - discuss how the system works in detail
+-> how the logic works
+-> what problem does it fix

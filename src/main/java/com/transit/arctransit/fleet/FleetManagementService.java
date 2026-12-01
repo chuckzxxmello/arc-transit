@@ -24,10 +24,10 @@ public interface FleetManagementService {
     Page<VehicleAvailabilityHistoryView> availabilityHistory(@NotNull @Positive Long id, Pageable pageable);
 
     // create new bus fleet
-    FleetUnitView createUnit(@NotNull @Valid CreateFleetUnitCommand command);
+    FleetUnitView createUnit(@NotNull @Valid CreateFleetUnitErrorCommand command);
 
     // update bus fleet unit details
-    FleetUnitView updateUnit(@NotNull @Valid UpdateFleetUnitCommand command);
+    FleetUnitView updateUnit(@NotNull @Valid UpdateFleetUnitErrorCommand command);
 
     // edit bus fleet unit operational status
     FleetUnitView changeStatus(@NotNull @Positive Long id, @NotBlank @Size(max = 50) @SafeText String newStatus);

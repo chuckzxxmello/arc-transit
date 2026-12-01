@@ -4,7 +4,7 @@ import com.transit.arctransit.common.ui.RefreshButton;
 import com.transit.arctransit.common.ui.Dialogs;
 import com.transit.arctransit.common.ui.FormInputs;
 
-import com.transit.arctransit.fleet.CreateFleetUnitCommand;
+import com.transit.arctransit.fleet.CreateFleetUnitErrorCommand;
 import com.transit.arctransit.fleet.ChangeVehicleAvailabilityCommand;
 import com.transit.arctransit.fleet.VehicleAvailabilityHistoryView;
 import com.vaadin.flow.component.textfield.TextArea;
@@ -13,7 +13,7 @@ import com.transit.arctransit.fleet.FleetManagementService;
 import com.transit.arctransit.fleet.FleetUnitQuery;
 import com.transit.arctransit.fleet.FleetUnitSummaryView;
 import com.transit.arctransit.fleet.FleetUnitView;
-import com.transit.arctransit.fleet.UpdateFleetUnitCommand;
+import com.transit.arctransit.fleet.UpdateFleetUnitErrorCommand;
 import com.transit.arctransit.fleet.UpdateFleetStateCommand;
 
 import com.transit.arctransit.common.exception.BusinessConflictException;
@@ -52,182 +52,149 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 //  fleet Management dashboard
-
 @Route(
         value = "fleet",
         layout = MainLayout.class
 )
+
 @PageTitle("Fleet Management")
+
 @RolesAllowed({
         "SYSTEM_ADMIN",
         "OPERATIONS_STAFF"
 })
+
 public class FleetManagementView extends VerticalLayout {
 
-    private static final Logger log =
-            					LoggerFactory.getLogger(FleetManagementView.class);
+    private static final Logger log = LoggerFactory.getLogger(FleetManagementView.class);
 
     private static final String SYSTEM_ADMIN_ROLE = "SYSTEM_ADMIN";
     private static final String OPERATIONS_STAFF_ROLE = "OPERATIONS_STAFF";
 
+    // dependencies
     private final FleetManagementService fleetService;
-
-  
     private final transient AuthenticationContext authenticationContext;
-
     private final Grid<FleetUnitSummaryView> grid = DataGrids.create();
-
-
     private final Dialog detailsDialog = Dialogs.details("Bus Details");
-
-
     private String currentSearchFilter = "";
 
-    public FleetManagementView(
-				            FleetManagementService fleetService,
-				            AuthenticationContext authenticationContext) {
-
-    this.fleetService = fleetService;
-    this.authenticationContext = authenticationContext;
-
-																	configureView();
-																	configureGrid();
+    // constructor
+    public FleetManagementView(FleetManagementService fleetService, AuthenticationContext authenticationContext) {
+	    this.fleetService = fleetService;
+	    this.authenticationContext = authenticationContext;
+    	
+    configureView();
+	configureGrid();
 
 	HorizontalLayout header = createHeader();
-
-	VerticalLayout gridContainer = new VerticalLayout(
-							                        header,
-							                        grid
-	);
-															gridContainer.setSizeFull();
-															gridContainer.setPadding(false);
-															gridContainer.setSpacing(false);
-
-        add(gridContainer);
-        expand(gridContainer);
+	VerticalLayout gridContainer = new VerticalLayout(header, grid);
+				   gridContainer.setSizeFull();
+				   gridContainer.setPadding(false);
+				   gridContainer.setSpacing(false);
+				   	
+	add(gridContainer);
+    expand(gridContainer);
     }
 
-    // fleet dashbboard view
+    // fleet dashboard view
     private void configureView() {
-						        setSizeFull();
-						        setPadding(false);
-						        setSpacing(false);
+	setSizeFull();
+	setPadding(false);
+	setSpacing(false);
     }
 
     // header
     private HorizontalLayout createHeader() {
+    		HorizontalLayout header = new HorizontalLayout();
+    						 header.setWidthFull();
+    						 header.setPadding(true);
+    						 header.setJustifyContentMode(FlexComponent.JustifyContentMode.BETWEEN);
+    						 header.setDefaultVerticalComponentAlignment(FlexComponent.Alignment.CENTER);
 
-        HorizontalLayout header = new HorizontalLayout();
+    // page title
+	H2 title = new H2("Fleet Management");
+	   title.getStyle().set("margin", "0");
 
-										        header.setWidthFull();
-										        header.setPadding(true);
-										
-										        header.setJustifyContentMode(
-										        						FlexComponent.JustifyContentMode.BETWEEN
-										        );
-										
-										        header.setDefaultVerticalComponentAlignment(
-										        						FlexComponent.Alignment.CENTER
-										        );
+	// search box
+	TextField searchField = FormInputs.text(new TextField(), 200);
+			  searchField.setWidth("300px");
+			  searchField.setPlaceholder("Search unit or plate number...");			
+			  searchField.setPrefixComponent(VaadinIcon.SEARCH.create());
+			  searchField.setClearButtonVisible(true);
+			  searchField.setValueChangeMode(ValueChangeMode.LAZY);
+			  searchField.addValueChangeListener(
+					  	event -> {
+					  		currentSearchFilter = normalizeSearchFilter(event.getValue());
+					  		refreshGrid();
+					  	}
+			  );
 
-        H2 title = new H2("Fleet Management");
+	// add new bus
+	Button addButton = new Button("Add Bus", event -> openCreateDialog());
+		   addButton.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
 
-        								title.getStyle().set("margin", "0");
-
-        TextField searchField = FormInputs.text(new TextField(), 200);
-
-			        searchField.setPlaceholder("Search unit or plate...");
-			
-			        searchField.setPrefixComponent(VaadinIcon.SEARCH.create());
-			
-			        searchField.setClearButtonVisible(true);
-			
-			        searchField.setValueChangeMode(ValueChangeMode.LAZY);
-			
-			        searchField.addValueChangeListener(event -> {
-													        currentSearchFilter = normalizeSearchFilter(
-													                            					event.getValue()
-													        );
-													            refreshGrid();
-													   });
-
-        Button addButton = new Button(
-			                        "Add Bus",
-			                        event ->
-			                                openCreateDialog()
-        );
-
-        						addButton.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
-
-        HorizontalLayout actions = new HorizontalLayout(
-							                        searchField,
-							                        addButton,
-                        new RefreshButton(this::refreshGrid)
-                );
-
-		        actions.setDefaultVerticalComponentAlignment(
-		                								FlexComponent.Alignment.CENTER
-		        );
-
-											        header.add(
-											                title,
-											                actions
-											        );
-
-        return header;
+	// align the search box, add bus, and refresh
+	HorizontalLayout actions = new HorizontalLayout(
+												searchField,
+												addButton,
+												new RefreshButton(this::refreshGrid)
+	);
+		        	 actions.setDefaultVerticalComponentAlignment(FlexComponent.Alignment.CENTER);
+	
+	header.add(title, actions);
+	return header;
     }
 
-    // grid
+    // --- grid layout ---
     private void configureGrid() {
-
         grid.setSizeFull();
-
+        // unit number
         grid.addColumn(FleetUnitSummaryView::unitNumber)
 											        .setKey("unitNumber")
 											        .setHeader("Unit Number")
 											        .setSortable(true);
-
+        //plate number
         grid.addColumn(FleetUnitSummaryView::plateNumber)
 											        .setKey("plateNumber")
 											        .setHeader("Plate Number")
 											        .setSortable(true);
-
+        // capacity
         grid.addColumn(FleetUnitSummaryView::capacity)
 											        .setKey("capacity")
 											        .setHeader("Capacity")
 											        .setSortable(true);
-
+        // fleet status OR status
         grid.addColumn(FleetUnitSummaryView::administrativeStatus)
-											        .setKey("administrativeStatus")
-											        .setHeader("Administrative Status")
+											        .setKey("Status")
+											        .setHeader("Status")
 											        .setSortable(true);
+        // availability
+        grid.addColumn(FleetUnitSummaryView::availability).setHeader("Availability");
 
-        grid.addColumn(FleetUnitSummaryView::availability).setHeader("Reported Availability");
-
-        grid.setItemsPageable(pageable -> fleetService
-							                        .searchUnits(
-							                                new FleetUnitQuery(
-								                                        currentSearchFilter,
-								                                        null
-							                                ),
+        // filter the grid using TextField searchField
+        grid.setItemsPageable(pageable -> fleetService.searchUnits(
+							                                new FleetUnitQuery(currentSearchFilter, null),
 							                                pageable
-							                        )
-							                        .getContent()
+							              ).getContent()
         );
 
-        grid.addComponentColumn(this::createActionButtons)
-        											.setHeader("Actions");
-
+        // actions column for - edit / status / archive
+        grid.addComponentColumn(this::createActionButtons).setHeader("Actions");
+        
+        // when you double click the record showDetails
         grid.addItemDoubleClickListener(event -> showDetails(event.getItem()));
     }
 
+    // --- Action buttons ---
     private HorizontalLayout createActionButtons(FleetUnitSummaryView unit) {
 
+    	// edit
         Button editButton = new Button(
 			                        "Edit",
-			                        event -> openEditDialog(unit.id())
+			                        	event -> openEditDialog(unit.id())
         );
-
+        
+        // status
         Button statusButton = new Button(
 			                        "Status",
 			                        event -> openStatusDialog(
@@ -236,32 +203,183 @@ public class FleetManagementView extends VerticalLayout {
 			                                 )
         );
 
+        // action button layout
         HorizontalLayout actions = new HorizontalLayout(
 							                        editButton,
 							                        statusButton
         );
 
+        // if the user is an admin, show archive button
         if (authenticationContext.hasRole(SYSTEM_ADMIN_ROLE)) {
 
-            Button archiveButton = new Button(
-				                            "Archive",
-				                            		event -> openArchiveDialog(unit)
-            );
-
-            archiveButton.addThemeVariants(ButtonVariant.LUMO_ERROR);
-            												actions.add(archiveButton);
+        // archive
+        Button archiveButton = new Button(
+				                      "Archive",
+				                     event -> openArchiveDialog(unit)
+        );
+        archiveButton.addThemeVariants(ButtonVariant.LUMO_ERROR);
+        actions.add(archiveButton);
         }
         return actions;
     }
+    
+    // --- create fleet form ---
+    private void openCreateDialog() {
+    	Dialog dialog = Dialogs.create();
+    		   dialog.setHeaderTitle("Register New Bus");
 
-    // side panel
+        TextField unitNumber = FormInputs.text(new TextField("Unit Number"), 30);
+        TextField plateNumber = FormInputs.text(new TextField("Plate Number"), 20);
+        IntegerField capacity = FormInputs.integer(new IntegerField("Capacity"), 1, 80);
 
+        unitNumber.setRequiredIndicatorVisible(true);
+		plateNumber.setRequiredIndicatorVisible(true);
+		capacity.setRequiredIndicatorVisible(true);
+										
+		// set Capacity value RANGE: 1 to 80, INTEGER
+		capacity.setMin(1);
+		capacity.setMax(80);
+		capacity.setValue(40); // add a pre-encoded 40 value text on the Capacity field
 
+        FormLayout form = new FormLayout(
+        		unitNumber,
+        		plateNumber,
+        		capacity
+        );
+
+        // save button
+        Button saveButton = new Button("Save", event -> {
+	    
+        if (!FormInputs.validate(dialog)) {
+	        return;
+	    }
+
+        Short value = getCapacity(capacity);
+		
+        if (value == null) {
+        	return;
+		}
+
+        try {
+        
+        // if the bus fleet form successfully submitted
+        fleetService.createUnit(
+        						new CreateFleetUnitErrorCommand(
+        													unitNumber.getValue(),
+						                                    plateNumber.getValue(),
+						                                    value
+		));
+        dialog.close();
+        refreshGrid();
+        	showSuccess("Bus fleet registered successfully.");
+
+        // otherwise, show error message
+        } catch (RuntimeException exception) {
+        	showError("Register bus fleet", exception);
+        }});
+        saveButton.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+        
+        // cancel button
+        Button cancelButton = new Button("Cancel",event -> dialog.close());
+
+        dialog.getFooter().add(
+        					cancelButton,
+        					saveButton
+        );
+							
+        dialog.add(form);
+        dialog.open();
+    }
+
+    // --- edit fleet ---
+    private void openEditDialog(Long unitId) {
+    final FleetUnitView unit;
+
+    // load the fleet unit
+	try {
+            unit = fleetService.getUnit(unitId);
+
+	} catch (RuntimeException exception) {
+
+			showError("Load fleet unit", exception);
+		
+	return;
+	}
+
+    Dialog dialog = Dialogs.create();
+    	   dialog.setHeaderTitle("Edit Bus: " + unit.unitNumber());
+
+    	// unit number 
+        TextField unitNumber = FormInputs.text(new TextField("Unit Number"), 30);
+        		  unitNumber.setValue(unit.unitNumber());
+        		  
+		// plate number									        
+        TextField plateNumber = FormInputs.text(new TextField("Plate Number"), 20);
+        		  plateNumber.setValue(unit.plateNumber());
+        		  
+        // capacity
+        IntegerField capacity = FormInputs.integer(new IntegerField("Capacity"), 1, 80);
+        			 capacity.setMin(1);
+        			 capacity.setMax(80);
+        			 capacity.setValue((int) unit.capacity());
+
+    FormLayout form = new FormLayout(
+    							unitNumber,
+				                plateNumber,
+				                capacity
+    );
+
+    // save edited fleet
+    Button saveButton = new Button("Save", event -> {
+        if (!FormInputs.validate(dialog)) {
+        	return;
+        }
+
+        Short value = getCapacity(capacity);
+			
+        if (value == null) {
+        	return;
+        }
+		
+        // save successful
+        try {
+        fleetService.updateUnit(new UpdateFleetUnitErrorCommand(
+        	unitId,
+        	unitNumber.getValue(),
+        	plateNumber.getValue(),
+        	value
+        ));
+			
+        dialog.close();
+        refreshGrid();
+        showSuccess("Bus updated successfully.");
+			
+        // save error
+        } catch (RuntimeException exception) {
+        showError("Update bus", exception);
+        }});
+
+        saveButton.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+        
+    // cancel
+    Button cancelButton = new Button("Cancel", event -> dialog.close());
+
+        dialog.getFooter().add(
+        					cancelButton,
+        					saveButton
+		);
+		dialog.add(form);
+		dialog.open();
+    }
+
+    // show details popup window
+    // TODO, make this a grid list view 2 columns
     private void showDetails(FleetUnitSummaryView unit) {
 
         detailsDialog.removeAll();
         Dialogs.field(detailsDialog, "Record ID", unit.id());
 
+        // unit number
         detailsDialog.add(
 			                new Paragraph(
 			                        "Unit Number: "
@@ -269,6 +387,7 @@ public class FleetManagementView extends VerticalLayout {
 			                )
         );
 
+        // plate number
         detailsDialog.add(
 			                new Paragraph(
 			                        "Plate Number: "
@@ -276,6 +395,7 @@ public class FleetManagementView extends VerticalLayout {
 			                )
         );
 
+        // capacity
         detailsDialog.add(
 			                new Paragraph(
 			                        "Capacity: "
@@ -283,269 +403,120 @@ public class FleetManagementView extends VerticalLayout {
 			                )
         );
 
+        // status
         detailsDialog.add(
 			                new Paragraph(
-			                        "Administrative status: "
+			                        "CURRENT STATUS: "
                                 + unit.administrativeStatus()
 			                )
         );
 
-        Dialogs.field(detailsDialog, "Reported availability", unit.availability());
+        Dialogs.field(detailsDialog, "av:", unit.availability());
         detailsDialog.open();
     }
 
+    // close the details popup window
     private void closeDetails() {
         detailsDialog.close();
     }
 
-    // create
-    private void openCreateDialog() {
 
-        Dialog dialog = Dialogs.create();
-
-        											dialog.setHeaderTitle("Register New Bus");
-
-        TextField unitNumber = FormInputs.text(new TextField("Unit Number"), 30);
-
-        TextField plateNumber = FormInputs.text(new TextField("Plate Number"), 20);
-
-        IntegerField capacity = FormInputs.integer(new IntegerField("Capacity"), 1, 80);
-
-										        unitNumber.setRequiredIndicatorVisible(true);
-										        plateNumber.setRequiredIndicatorVisible(true);
-										        capacity.setRequiredIndicatorVisible(true);
-										
-										        capacity.setMin(1);
-										        capacity.setMax(
-                80
-										        );
-										        capacity.setValue(40);
-
-        FormLayout form = new FormLayout(
-				                        unitNumber,
-				                        plateNumber,
-				                        capacity
-        );
-
-        Button saveButton = new Button("Save",
-                        				event -> {
-                            if (!FormInputs.validate(dialog)) {
-                                return;
-                            }
-
-
-					                            Short value = getCapacity(capacity);
-					
-					                            if (value == null) {
-					                                			return;
-					                            }
-
-                            try {
-                                fleetService.createUnit(
-			                                        new CreateFleetUnitCommand(
-						                                                unitNumber.getValue(),
-						                                                plateNumber.getValue(),
-						                                                				value
-			                                        )
-                                );
-
-                                dialog.close();
-                                refreshGrid();
-
-                                showSuccess("Bus registered successfully.");
-
-                            } catch (RuntimeException exception) {
-							                                showError(
-							                                        "Register bus",
-							                                        			exception
-							                                );
-                            }
-                        }
-        );
-
-        saveButton.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
-
-        Button cancelButton = new Button(
-			                        "Cancel",
-			                        event -> dialog.close()
-        );
-
-							        dialog.getFooter().add(
-										                cancelButton,
-										                saveButton
-							        );
-							
-							        dialog.add(form);
-							        dialog.open();
-    }
-
-    // edit dialog
-    private void openEditDialog(Long unitId) {
-
-        final FleetUnitView unit;
-
-        try {
-            unit = fleetService.getUnit(unitId);
-
-        } catch (RuntimeException exception) {
-								            showError("Load fleet unit",
-								                    				exception
-								            );
-
-            return;
-        }
-
-        Dialog dialog = Dialogs.create();
-
-							        dialog.setHeaderTitle(
-							                "Edit Bus: "
-							                        + unit.unitNumber()
-							        );
-
-        TextField unitNumber = FormInputs.text(new TextField("Unit Number"), 30);
-
-											        unitNumber.setValue(
-											                unit.unitNumber()
-											        );
-
-        TextField plateNumber = FormInputs.text(new TextField("Plate Number"), 20);
-
-											        plateNumber.setValue(
-											                unit.plateNumber()
-											        );
-
-        IntegerField capacity = FormInputs.integer(new IntegerField("Capacity"), 1, 80);
-
-											        capacity.setMin(1);
-											        capacity.setMax(
-                80
-											        );
-											        capacity.setValue(
-											                	(int) unit.capacity()
-											        );
-
-        FormLayout form = new FormLayout(
-				                        unitNumber,
-				                        plateNumber,
-				                        capacity
-        );
-
-        Button saveButton = new Button(
-			                        "Save",
-			                        event -> {
-                            if (!FormInputs.validate(dialog)) {
-                                return;
-                            }
-
-			
-			                            Short value = getCapacity(
-			                                            		capacity
-			                                    );
-			
-			                            if (value == null) {
-			                                return;
-			                            }
-			
-			                            try {
-			                                fleetService.updateUnit(
-						                                        new UpdateFleetUnitCommand(
-										                                                unitId,
-										                                                unitNumber.getValue(),
-										                                                plateNumber.getValue(),
-										                                                value
-										                        )
-			                                );
-			
-			                                dialog.close();
-					                                refreshGrid();
-					
-					                                showSuccess(
-					                                        "Bus updated successfully."
-					                                );
-			
-			                            } catch (RuntimeException exception) {
-			
-					                                showError(
-					                                        "Update bus",
-					                                        		exception
-					                                );
-			                            }
-			                        }
-                );
-
-									        saveButton.addThemeVariants(
-									                				ButtonVariant.LUMO_PRIMARY
-									        );
-
-        Button cancelButton = new Button(
-				                        "Cancel",
-				                        event -> dialog.close()
-        );
-
-											        dialog.getFooter().add(
-											                cancelButton,
-											                saveButton
-											        );
-											
-											        dialog.add(form);
-											        dialog.open();
-    }
-
-    // status dialog
+    // --- status dialog ---
     private void openStatusDialog(Long unitId, String currentStatus) {
-        final FleetUnitView unit;
-        try {
-            unit = fleetService.getUnit(unitId);
-        } catch (RuntimeException exception) {
-            showError("Load fleet unit", exception);
-            return;
-        }
-        Dialog dialog = Dialogs.create();
-        dialog.setHeaderTitle("Bus Status: " + unit.unitNumber());
-        dialog.setWidth("560px");
-        ComboBox<String> administrativeStatus = FormInputs.choice(new ComboBox<>("Administrative Status"));
+    final FleetUnitView unit;
+    
+    try {
+    	
+    	unit = fleetService.getUnit(unitId);
+    
+    } catch (RuntimeException exception) {
+    	
+    	showError("Load fleet unit", exception);
+            
+    	return;
+    }
+    
+    Dialog dialog = Dialogs.create();
+           dialog.setHeaderTitle("Bus Status: " + unit.unitNumber());
+           dialog.setWidth("560px");
+    
+    // fleet status dropdown
+    ComboBox<String> administrativeStatus = FormInputs.choice(new ComboBox<>("Status"));
         administrativeStatus.setRequiredIndicatorVisible(true);
-        administrativeStatus.setItems("ACTIVE", "INACTIVE");
+        administrativeStatus.setItems(
+        						"ACTIVE",
+        						"INACTIVE"
+        );
         administrativeStatus.setValue(unit.administrativeStatus());
-        ComboBox<String> availability = FormInputs.choice(new ComboBox<>("Reported Availability"));
+    
+    // fleet availability dropdown
+    ComboBox<String> availability = FormInputs.choice(new ComboBox<>("Availability"));
         availability.setRequiredIndicatorVisible(true);
-        availability.setItems("AVAILABLE", "MAINTENANCE", "INSPECTION_HOLD", "OUT_OF_SERVICE", "UNKNOWN");
+        availability.setItems(
+        				"AVAILABLE",
+        				"MAINTENANCE",
+        				"INSPECTION_HOLD",
+        				"OUT_OF_SERVICE",
+        				"UNKNOWN"
+        );
         availability.setValue(unit.availability());
-        TextArea reason = FormInputs.notes(new TextArea("Reason for Availability Change"));
+    
+    // reason description
+    TextArea reason = FormInputs.notes(new TextArea("Reason for Availability Change"));
         reason.setWidthFull();
         availability.addValueChangeListener(event -> {
             reason.setRequiredIndicatorVisible(!unit.availability().equals(event.getValue()));
             reason.setInvalid(false);
-        });
-        Button save = new Button("Save", event -> {
-            if (!FormInputs.validate(dialog)) {
-                return;
-            }
-            try {
-                fleetService.updateState(new UpdateFleetStateCommand(unitId,
-                        administrativeStatus.getValue(), availability.getValue(), reason.getValue()));
-                dialog.close();
-                closeDetails();
-                refreshGrid();
-                showSuccess("Administrative status and reported availability saved.");
-            } catch (RuntimeException exception) {
-                showError("Update bus status", exception);
-            }
-        });
-        save.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
-        dialog.add(new VerticalLayout(administrativeStatus, availability, reason));
-        dialog.getFooter().add(new Button("History", event -> openAvailabilityHistory(unitId)),
-                new Button("Cancel", event -> dialog.close()), save);
-        dialog.open();
+    });
+    
+    Button save = new Button("Save", event -> {
+    if (!FormInputs.validate(dialog)) {
+    	return;
+    }
+    
+    // if change status & availability is success
+    try {
+    fleetService.updateState(new UpdateFleetStateCommand(
+							    					unitId,
+							                        administrativeStatus.getValue(),
+							                        availability.getValue(),
+							                        reason.getValue()));
+	dialog.close();
+	closeDetails();
+	refreshGrid();
+	showSuccess("Fleet status and availability saved.");
+    
+	// error
+    } catch (RuntimeException exception) {
+    showError("Update bus status", exception);
+    }
+    });
+    
+    // save / cancel buttons
+    save.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+    dialog.add(new VerticalLayout(
+    						administrativeStatus,
+    						availability,
+    						reason));
+    
+    dialog.getFooter().add(
+    		new Button("History", event -> openAvailabilityHistory(unitId)),
+    		new Button("Cancel", event -> dialog.close()), save);
+    
+    dialog.open();
     }
 
+    // --- check fleet record history ---
     private void openAvailabilityHistory(Long unitId) {
-        Dialog dialog = Dialogs.create();
-        dialog.setHeaderTitle("Vehicle Availability History");
-        dialog.setWidth("1000px");
-        Grid<VehicleAvailabilityHistoryView> history = DataGrids.create();
+    
+    Dialog dialog = Dialogs.create();
+    	   dialog.setHeaderTitle("Vehicle Availability History");
+    	   dialog.setWidth("1000px");
+    
+    // grid view of history
+    Grid<VehicleAvailabilityHistoryView> history = DataGrids.create();
         history.addColumn(VehicleAvailabilityHistoryView::previousAvailability).setHeader("Previous");
-        history.addColumn(VehicleAvailabilityHistoryView::availability).setHeader("Reported Availability");
+        history.addColumn(VehicleAvailabilityHistoryView::availability).setHeader("Availability");
         history.addColumn(VehicleAvailabilityHistoryView::effectiveAt).setHeader("Effective Time");
         history.addColumn(VehicleAvailabilityHistoryView::recordedAt).setHeader("Recorded Time");
         history.addColumn(VehicleAvailabilityHistoryView::recordedBy).setHeader("Recorded By");
@@ -553,135 +524,107 @@ public class FleetManagementView extends VerticalLayout {
         history.addColumn(VehicleAvailabilityHistoryView::verificationStatus).setHeader("Verification");
         history.addColumn(VehicleAvailabilityHistoryView::reason).setHeader("Reason");
         history.setItemsPageable(pageable -> fleetService.availabilityHistory(unitId, pageable).getContent());
-        dialog.add(history);
-        dialog.getFooter().add(new Button("Close", event -> dialog.close()));
-        dialog.open();
+    
+    dialog.add(history);
+    
+    // close history
+    dialog.getFooter().add(
+    			new Button("Close", event -> dialog.close()));
+    dialog.open();
     }
 
-    // archive
+    // --- archive fleet ---
     private void openArchiveDialog(FleetUnitSummaryView unit) {
+    
+    	ConfirmationDialog dialog = new ConfirmationDialog();
 
-        ConfirmationDialog dialog = new ConfirmationDialog();
-
-							        dialog.setHeader(
-							                	"Archive fleet unit?"
-							        );
+						   dialog.setHeader(
+							             "Do you want to archive this fleet unit?"
+						   );
 							
-							        dialog.setText(
-								                "Archive unit "
-								                        + unit.unitNumber()
-								                        + "? It will be removed from "
-								                        + "the active fleet list."
-							        );
+						   dialog.setText(
+								         "Archive unit "
+								         + unit.unitNumber()
+								         + "? It will be removed from "
+								         + "the active fleet list."
+						   );
 							
-							        dialog.setCancelable(true);
+	dialog.setCancelable(true);
+	dialog.setConfirmText("Archive Unit");
+	dialog.setConfirmButtonTheme("error primary");
 							
-							        dialog.setConfirmText(
-							                			"Archive Unit"
-							        );
-							
-							        dialog.setConfirmButtonTheme(
-							                				"error primary"
-							        );
-							
-							        dialog.addConfirmListener(
-										                event -> {
-										
-										                    try {
-										
-										                        fleetService.archiveUnit(
-										                                				unit.id()
-										                        );
-										
-													                        refreshGrid();
-													                        closeDetails();
-													
-													                        showSuccess(
-													                                "Fleet unit archived successfully."
-													                        );
-										
-										                    } catch (RuntimeException exception) {
-										
-													                        showError(
-													                                "Archive fleet unit",
-													                                				exception
-													                        );
-										                    }
-										                }
-							        );
-							        																dialog.open();
+    dialog.addConfirmListener(event -> {
+	
+    // archive success
+    try {
+	fleetService.archiveUnit(unit.id());
+	refreshGrid();
+	closeDetails();
+	showSuccess("Fleet unit archived successfully.");
+	
+	// archive fail									
+	} catch (RuntimeException exception) {
+	showError("Archive fleet unit", exception);
+	}
+    });
+    
+	dialog.open();
     }
-
-    // grid
+    
+    // --- additional ---
+    // refresh
     private void refreshGrid() {
-					        grid.getDataProvider()
-					                .refreshAll();
+    	grid.getDataProvider().refreshAll();
     }
 
-    // validation
+    // check capacity limit
     private Short getCapacity(IntegerField field) {
+    Integer value = field.getValue();
 
-        Integer value = field.getValue();
-
-					        if (value == null || value < 1) {
-					
-								            showError(
-								                    "Validate capacity",
-											                    new CommandValidationException(
-											                            "Capacity must be greater than zero."
-											                    )
-								            );
-					
-					            return null;
-					        }
-					
-					        if (value > 80) {
-					
-								            showError(
-								                    "Validate capacity",
-											                    new CommandValidationException(
-											                            "Capacity must not exceed 80 passengers."
-											                    )
-								            );
-					
-					            return null;
-					        }
-
-        return value.shortValue();
+    // Capacity should not be negative value
+	if (value == null || value < 1) {
+	showError("Validate capacity",
+			new CommandValidationException("Capacity must be greater than zero."));
+	return null;
+	}
+	
+	// Capacity should not exceed above 80
+	if (value > 80) {
+	showError("Validate capacity",
+			new CommandValidationException("Capacity must not exceed 80 passengers."));
+	return null;
+	}
+	
+	return value.shortValue();
     }
 
+    // filter search
     private static String normalizeSearchFilter(String value) {
-
-												        if (value == null) {
-												            return "";
-												        }
-
-        return value.trim();
+    if (value == null) {
+	return "";
+	}
+    
+    return value.trim();
     }
 
-    // feedback
+    // --- additional feedback messages ---
+    
+    // success
     private void showSuccess(String message) {
-
-        Notification.show(message)
-				                .addThemeVariants(
-				                        NotificationVariant.LUMO_SUCCESS
-				                );
+    Notification.show(message).addThemeVariants(NotificationVariant.LUMO_SUCCESS);
     }
 
+    // error
     private void showError(
 			            String operation,
 			            RuntimeException exception) {
         com.transit.arctransit.common.ui.ApplicationErrors.show(exception);
     }
-
     private void showErrorNotification(String message) {
-
-        Notification.show(message == null || message.isBlank()
+    	
+    Notification.show(message == null || message.isBlank()
 						                                ? "The operation could not be completed."
 						                                : message
-                	)
-	                .addThemeVariants(
-			                        NotificationVariant.LUMO_ERROR
-	                );
+               ).addThemeVariants(NotificationVariant.LUMO_ERROR);
     }
 }

@@ -86,7 +86,7 @@ import java.util.List;
         value = "dispatch",
         layout = MainLayout.class
 )
-@PageTitle("Dispatch & Assignment")
+@PageTitle("Dispatch and Assignment")
 @RolesAllowed({
         "SYSTEM_ADMIN",
         "OPERATIONS_STAFF"
@@ -206,29 +206,18 @@ public class DispatchView extends VerticalLayout {
         );
 
         H2 title =
-                new H2("Dispatch & Assignment");
+                new H2("Dispatch and Assignment");
 
         title.getStyle()
                 .set("margin", "0");
 
-        TextField searchField =
-                FormInputs.text(new TextField(), 200);
-
-        searchField.setPlaceholder(
-                "Search driver or route..."
-        );
-
-        searchField.setPrefixComponent(
-                VaadinIcon.SEARCH.create()
-        );
-
-        searchField.setClearButtonVisible(true);
-
-        searchField.setValueChangeMode(
-                ValueChangeMode.LAZY
-        );
-
-        searchField.addValueChangeListener(event -> {
+        TextField searchField = FormInputs.text(new TextField(), 200);
+        	searchField.setWidth("300px");
+        	searchField.setPlaceholder("Search driver or route...");
+        	searchField.setPrefixComponent(VaadinIcon.SEARCH.create());
+        	searchField.setClearButtonVisible(true);
+        	searchField.setValueChangeMode(ValueChangeMode.LAZY);
+        	searchField.addValueChangeListener(event -> {
 
             currentSearchFilter =
                     normalizeSearchFilter(

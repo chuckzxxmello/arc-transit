@@ -1,7 +1,7 @@
 package com.transit.arctransit.fleet.application;
 
 // fleet module
-import com.transit.arctransit.fleet.CreateFleetUnitCommand;
+import com.transit.arctransit.fleet.CreateFleetUnitErrorCommand;
 import com.transit.arctransit.fleet.ChangeVehicleAvailabilityCommand;
 import com.transit.arctransit.fleet.VehicleAvailabilityHistoryView;
 import com.transit.arctransit.fleet.domain.VehicleAvailability;
@@ -14,7 +14,7 @@ import com.transit.arctransit.fleet.FleetManagementService;
 import com.transit.arctransit.fleet.FleetUnitQuery;
 import com.transit.arctransit.fleet.FleetUnitSummaryView;
 import com.transit.arctransit.fleet.FleetUnitView;
-import com.transit.arctransit.fleet.UpdateFleetUnitCommand;
+import com.transit.arctransit.fleet.UpdateFleetUnitErrorCommand;
 import com.transit.arctransit.fleet.UpdateFleetStateCommand;
 
 // fleet domain
@@ -74,7 +74,7 @@ public class AppFleetManagementService
     @Override
     @PreAuthorize("hasRole('SYSTEM_ADMIN') or hasRole('OPERATIONS_STAFF')")
     public FleetUnitView createUnit(
-            CreateFleetUnitCommand command) {
+            CreateFleetUnitErrorCommand command) {
 
         String unitNumber = normalizeIdentifier(command.unitNumber());
         String plateNumber = normalizeIdentifier(command.plateNumber());
@@ -123,7 +123,7 @@ public class AppFleetManagementService
     @Override
     @PreAuthorize("hasRole('SYSTEM_ADMIN') or hasRole('OPERATIONS_STAFF')")
     public FleetUnitView updateUnit(
-            UpdateFleetUnitCommand command) {
+            UpdateFleetUnitErrorCommand command) {
 
         FleetUnit unit = fleetUnitRepository.findLockedById(command.id())
                         .orElseThrow(() ->

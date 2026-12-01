@@ -157,9 +157,9 @@ class OperationalWindowsTest {
         button(dialog, "Save").click();
         assertFalse(dialog.isOpened());
         if ("create".equals(mode)) {
-            verify(fleet).createUnit(new CreateFleetUnitCommand("ARC-901", "TST-0901", (short) 80));
+            verify(fleet).createUnit(new CreateFleetUnitErrorCommand("ARC-901", "TST-0901", (short) 80));
         } else {
-            verify(fleet).updateUnit(new UpdateFleetUnitCommand(42L, "ARC-901", "TST-0901", (short) 80));
+            verify(fleet).updateUnit(new UpdateFleetUnitErrorCommand(42L, "ARC-901", "TST-0901", (short) 80));
         }
     }
 

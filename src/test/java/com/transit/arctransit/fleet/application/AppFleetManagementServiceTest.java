@@ -4,7 +4,7 @@ package com.transit.arctransit.fleet.application;
 // FLEET / APPLICATION CONTRACTS
 // ============================================================
 
-import com.transit.arctransit.fleet.CreateFleetUnitCommand;
+import com.transit.arctransit.fleet.CreateFleetUnitErrorCommand;
 import com.transit.arctransit.fleet.FleetUnitView;
 import com.transit.arctransit.fleet.FleetUnitSummaryView;
 
@@ -154,8 +154,8 @@ class AppFleetManagementServiceTest {
                 .thenAnswer(invocation ->
                         invocation.getArgument(0));
 
-        CreateFleetUnitCommand command =
-                new CreateFleetUnitCommand(
+        CreateFleetUnitErrorCommand command =
+                new CreateFleetUnitErrorCommand(
                         "bus-002",
                         "xyz-5678",
                         (short) 40
@@ -185,8 +185,8 @@ class AppFleetManagementServiceTest {
         when(fleetUnitRepository.existsByUnitNumber("BUS-001"))
                 .thenReturn(true);
 
-        CreateFleetUnitCommand command =
-                new CreateFleetUnitCommand(
+        CreateFleetUnitErrorCommand command =
+                new CreateFleetUnitErrorCommand(
                         "bus-001",
                         "xyz-9999",
                         (short) 40
@@ -212,8 +212,8 @@ class AppFleetManagementServiceTest {
         when(fleetUnitRepository.existsByPlateNumber("ABC-1234"))
                 .thenReturn(true);
 
-        CreateFleetUnitCommand command =
-                new CreateFleetUnitCommand(
+        CreateFleetUnitErrorCommand command =
+                new CreateFleetUnitErrorCommand(
                         "bus-099",
                         "abc-1234",
                         (short) 40

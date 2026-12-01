@@ -214,7 +214,7 @@ class OperationalReportArchiveIntegrationTest {
 
     private OperationalReportView report() {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
-        var bus = fleet.createUnit(new CreateFleetUnitCommand("ARC-" + suffix, "QA" + suffix, (short) 40));
+        var bus = fleet.createUnit(new CreateFleetUnitErrorCommand("ARC-" + suffix, "QA" + suffix, (short) 40));
         return reports.submitReport(new CreateOperationalReportCommand("RADIO", "FLEET", bus.id(),
                 Instant.now().minusSeconds(24 * 3600), "Archive radio sample " + suffix));
     }

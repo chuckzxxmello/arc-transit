@@ -1,56 +1,52 @@
----
-title: "Arc Transit: Additional Features Plan"
-aliases:
-  - Arc Transit Additional Features
-tags:
-  - arc-transit
-  - enterprise-software
-  - public-transport
-  - systems-engineering
-  - philippines
-  - operations
-  - analytics
-  - decision-support
-  - automation
-  - data-quality
-  - research
-status: draft
-parent: "[[research]]"
-date_created: 2026-10-05
-date_researched: 2026-10-05
----
+An operational-intelligence extension that converts existing traceable operational records into historical analytics, data-quality monitoring, deterministic alerts, rule-based decision support, limited workflow automation, change-impact visibility, and unified event reconstruction while retaining human operational authority and the manual-first data assumptions of the parent system.
 
-# Arc Transit Additional Features
+## I. ADDITONAL FEATURES TO BE ADDED
 
-An operational-intelligence extension to Arc Transit that converts existing traceable operational records into historical analytics, data-quality monitoring, deterministic alerts, rule-based decision support, limited workflow automation, change-impact visibility, and unified event reconstruction while retaining human operational authority and the manual-first data assumptions of the parent system.
+### 1. System Diagnostics and Operational Analytics
 
----
+Operational events accumulate 
+→ user queries, database queries, and server workloads becomes intensive
+→ raw records become difficult to interpret at scale  
+→ trends and repeated causes are harder to identify  
+→ staff must perform manual aggregation
+→ analytics summarizes and links aggregates back to evidence.
 
-# I. SUMMARY
+### 2. Simple Automated Task Delegation
 
-The existing Arc Transit system contains the following features:
+Known checks are repeated manually  
+→ staff spend time re-checking predictable conditions  
+→ omissions are possible  
+→ scheduled deterministic checks generate the appropriate review items automatically.
 
-→ fleet and driver records
-→ effective-dated route definitions
-→ trip and dispatch workflows
-→ incidents and maintenance
-→ manual operational reports with provenance
-→ current-state projection plus append-only business-event history
-→ role-based access control
-→ auditing
-→ deterministic validation
-→ reconciliation and exception management
-→ descriptive operational monitoring
+### 3. Impact of Changes
 
-The next iteration of development will focus adding new features in the Arc Transit System into:
+Resource or route state changes  
+→ dependent assignments become invalid or questionable  
+→ user may not know every dependency
+→ impact preview identifies directly affected records.
 
-→ **structured operational data**
-→ **better operational analytics**
-→ **continuous data-quality monitoring**
-→ **rule-based decision support and prioritization**
-→ **automated deterministic workflow**
-→ **change-impact visibility**
-→ **better event reconstruction and audit use**
+### 4. Record health
+
+Human/multi-source data changes over time  
+→ some records become stale/incomplete/unverified  
+→ operational dashboard may display technically valid but weak information  
+→ decisions may rely on poor-quality records  
+→ record-health metrics expose quality conditions before interpretation.
+
+### 5. Timeline
+
+Related events are stored in separate modules  
+→ incident history must be reconstructed manually  
+→ review becomes slow and error-prone  
+→ unified event timeline presents the causal sequence.
+
+### 6. Lightweight Transparent Rule-based DSS
+
+Many exceptions compete for staff attention  
+→ important and low-impact items appear together  
+→ staff attention becomes fragmented  
+→ high-impact items can be delayed  
+→ deterministic rules prioritize and explain what requires review.
 
 The recommended additions are therefore:
 
@@ -72,56 +68,22 @@ The recommended additions are therefore:
 | Autonomous dispatch                                   | **OUT OF SCOPE**           | Changes project authority and risk boundary          |
 | Digital twin                                          | **OUT OF SCOPE**           | Excessive scope/infrastructure                       |
 | Microservices/Kafka solely for analytics              | **OUT OF SCOPE**           | No demonstrated architectural need                   |
+|                                                       |                            |                                                      |
 
-## SUMMARY OF ADDITONAL FEATURES
+# II. SUMMARY
 
-### 1. Analytics
+The next development will focus adding new features in the Arc Transit System:
 
-Operational events accumulate  
-→ raw records become difficult to interpret at scale  
-→ trends and repeated causes are harder to identify  
-→ staff must perform manual aggregation  
-→ analytics summarizes and links aggregates back to evidence.
-
-### 2. Record health
-
-Human/multi-source data changes over time  
-→ some records become stale/incomplete/unverified  
-→ operational dashboard may display technically valid but weak information  
-→ decisions may rely on poor-quality records  
-→ record-health metrics expose quality conditions before interpretation.
-
-### 3. Lightweight Transparent Rule-based DSS
-
-Many exceptions compete for staff attention  
-→ important and low-impact items appear together  
-→ staff attention becomes fragmented  
-→ high-impact items can be delayed  
-→ deterministic rules prioritize and explain what requires review.
-
-### 4. Simple Automated Task Delegation
-
-Known checks are repeated manually  
-→ staff spend time re-checking predictable conditions  
-→ omissions are possible  
-→ scheduled deterministic checks generate the appropriate review items automatically.
-
-### 5. Impact of Changes
-
-Resource or route state changes  
-→ dependent assignments become invalid or questionable  
-→ user may not know every dependency  
-→ impact preview identifies directly affected records.
-
-### 6. Timeline
-
-Related events are stored in separate modules  
-→ incident history must be reconstructed manually  
-→ review becomes slow and error-prone  
-→ unified event timeline presents the causal sequence.
+1. **better operational analytics and system diagnostics**
+2. **automated deterministic workflow**
+3. **continuous data-quality monitoring**
+4. **change-impact visibility**
+5. **better event reconstruction and audit use**
+6. **structured operational data**
+7. **rule-based decision support and prioritization**
 
 ---
-# II. ADDITIONS THAT ARE OUT OF SCOPE
+# III. ADDITIONS THAT ARE OUT OF SCOPE
 
 This iteration intentionally excludes:
 
@@ -169,7 +131,7 @@ Reason:
 - current load and architecture do not establish the need.
 
 ---
-# III. DEFENSIBLE PROJECT OPPORTUNITY
+# IV. DEFENSIBLE PROJECT OPPORTUNITY
 
 The additional iteration is not novel because "no system has analytics." Mature systems clearly already provide analytics, alerts, decision support, validations, and workflow automation. The defensible Arc-specific opportunity is narrower:
 
@@ -218,7 +180,7 @@ This extension accepts the following parent boundaries as fixed unless later res
 
 ---
 
-# IV. CURRENT PHILIPPINE CONTEXTS RELEVANT TO THE PROJECT
+# V. CURRENT PHILIPPINE CONTEXTS RELEVANT TO THE PROJECT
 
 ## 4.1 Operational service can diverge from plan
 

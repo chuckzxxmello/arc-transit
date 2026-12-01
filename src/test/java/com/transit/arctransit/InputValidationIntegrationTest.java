@@ -58,7 +58,7 @@ class InputValidationIntegrationTest {
         List<Executable> attempts = List.of(
                 () -> users.createUser(new CreateUserCommand("r".repeat(51), "Valid899!", "Staff", null,
                         Set.of("OPERATIONS_STAFF"))),
-                () -> fleet.createUnit(new CreateFleetUnitCommand("r".repeat(31), "ABC123", (short) 40)),
+                () -> fleet.createUnit(new CreateFleetUnitErrorCommand("r".repeat(31), "ABC123", (short) 40)),
                 () -> drivers.registerDriver(new CreateDriverCommand("DRV1", "r".repeat(51), "Driver", "LIC1",
                         "PROFESSIONAL", LocalDate.now().plusYears(1), null)),
                 () -> routes.createRoute(new CreateRouteCommand("RT1", "r".repeat(101), null, 60, List.of())),

@@ -8,7 +8,7 @@ import com.transit.arctransit.driver.ChangeDriverAvailabilityCommand;
 import com.transit.arctransit.driver.CreateDriverCommand;
 import com.transit.arctransit.driver.DriverManagementService;
 import com.transit.arctransit.fleet.ChangeVehicleAvailabilityCommand;
-import com.transit.arctransit.fleet.CreateFleetUnitCommand;
+import com.transit.arctransit.fleet.CreateFleetUnitErrorCommand;
 import com.transit.arctransit.fleet.FleetManagementService;
 import com.transit.arctransit.incident.CreateIncidentCommand;
 import com.transit.arctransit.incident.IncidentManagementService;
@@ -289,7 +289,7 @@ class PostgresWorkflowIntegrationTest {
 
     private Long createFleet() {
         String suffix = UUID.randomUUID().toString().substring(0, 8).toUpperCase();
-        Long id = fleetService.createUnit(new CreateFleetUnitCommand("TEST-" + suffix, "P-" + suffix, (short) 40)).id();
+        Long id = fleetService.createUnit(new CreateFleetUnitErrorCommand("TEST-" + suffix, "P-" + suffix, (short) 40)).id();
         fleetService.changeAdministrativeStatus(id, "ACTIVE");
         fleetService.changeAvailability(new ChangeVehicleAvailabilityCommand(id, "AVAILABLE", Instant.now(), "Test fixture"));
         return id;
