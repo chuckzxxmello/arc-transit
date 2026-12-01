@@ -11,8 +11,8 @@
 # Directories
 
 1. [Problem statement and proposed solution](#i-problem-statement-and-proposed-solution)
-   → [Auditability of records](#auditable--traceable-historical-records-of-fleet-management-activities)
-   → [Reconciliation engine](#reconciliation-engine)
+   - [Auditability of records](#auditable--traceable-historical-records-of-fleet-management-activities)
+   - [Reconciliation engine](#reconciliation-engine)
 2. [Project objectives](#ii-project-objectives)
 3. [Scope and limitations](#iii-scope-boundaries-and-limitations)
 4. [User roles](#iv-users)
@@ -23,9 +23,9 @@
 
 # Additional
 
-→ [**additional features plan**](docs/additional-features.md)
-→ [how did i come up with this idea](docs/arc-transit.md)
-→ [progress tracking](edit.md) / [logging](logs.md)
+- [**additional features plan**](docs/additional-features.md)
+- [how did i come up with this idea](docs/arc-transit.md)
+- [progress tracking](edit.md) / [logging](logs.md)
 
 ## What I'm still working at
 
@@ -57,13 +57,13 @@ Arc Transit system proposes its leverage through bringing the related records in
 
 The main design principles are:
 
-→ Separate vehicle identity, recorded availability, and trip assignment.
-→ Separate driver identity, employment status, qualification, availability, and assignment.
-→ Keep route identity, effective-dated route definitions, reusable schedules, and individual dated assignments distinct.
-→ Preserve important business changes alongside current state.
-→ Record where operational information came from, who entered it, when it was recorded, and when the reported condition applied.
-→ Block known invalid actions before saving and create review cases for contradictions found afterward.
-→ Keep business history separate from the audit record of protected application actions.
+- Separate vehicle identity, recorded availability, and trip assignment.
+- Separate driver identity, employment status, qualification, availability, and assignment.
+- Keep route identity, effective-dated route definitions, reusable schedules, and individual dated assignments distinct.
+- Preserve important business changes alongside current state.
+- Record where operational information came from, who entered it, when it was recorded, and when the reported condition applied.
+- Block known invalid actions before saving and create review cases for contradictions found afterward.
+- Keep business history separate from the audit record of protected application actions.
 
 For example, a staff member records a radio report that a bus has a flat tire. The report retains its source and effective time and begins as unverified. It does not automatically change the bus's availability. Authorized personnel review the information and separately record the necessary incident, maintenance, availability, or dispatch action. Reconciliation can then identify defined inconsistencies among those records.
 
@@ -76,7 +76,8 @@ Arc Transit keeps the latest recorded state of a bus so staff can see what to wo
 | Current state | What does Arc Transit show right now? | Bus 021 is recorded as `OUT_OF_SERVICE`. |
 | Business history | What changed, when did it apply, and why? | Bus 021 changed from `AVAILABLE` to `OUT_OF_SERVICE` because staff received a flat tire report. |
 | Audit Log | Who took the action, when, and what was the result? | The log shows the account that saved the availability change, the fleet record ID, the time, and the success outcome. |
-→ **example scenario:**
+
+- **example scenario:**
 At 8:10 a.m., a driver radios in that Bus 021 has a flat tire. At 8:25 a.m., a staff member saves an availability change and enters 8:10 a.m. as the effective time. The bus now shows as `OUT_OF_SERVICE`. Its availability history keeps the previous and new values, the reason, the source, and the username that made the entry. It keeps both times because staff reported the condition as applying from 8:10 a.m. and saved the change at 8:25 a.m. In Fleet Management, open the bus status dialog and select **History** to see these entries. The verification field shows `UNVERIFIED` for this availability entry. It records what staff entered based on the report.
 
 The availability update, its history entry, and its success audit entry are saved together. If the save fails, the update and its history roll back together. An administrator can find the action in **Audit Log** and match it to the fleet record. The log also records selected failed actions and denied access attempts.
@@ -174,7 +175,7 @@ flowchart TD
 
 An unresolved case is one marked `OPEN`, `ACKNOWLEDGED` or `INVESTIGATING`. If a later scan finds the same rule for the same record type and ID, it leaves that case where it is. If staff fix the source record, the administrator still closes the case in the queue. **Resolve** and **Dismiss** both require a note and save who closed the case and when. The close action changes the case. Any changes to the bus, trip or report are saved separately in their own screens.
 
-→ **example with one report and one scheduled bus:**
+- **example with one report and one scheduled bus:**
 1. **8:10 a.m.** A driver radios in about a flat tire on Bus 021. Staff enter the report at **8:25 a.m.** and use 8:10 a.m. as its effective time. The report starts as `UNVERIFIED`. The bus's saved availability stays as it was.
 2. **8:30 a.m.** The administrator runs the scan. It opens `UNVERIFIED_OPERATIONAL_REPORT` for the report. The report is only 20 minutes old based on its effective time.
 3. **After the first scan.** Staff record Bus 021 as `OUT_OF_SERVICE` in Fleet Management. The next scan can open `ASSIGNMENT_VEHICLE_UNAVAILABLE` for a trip still scheduled with that bus. The trip stays scheduled until someone takes action in Dispatch.
